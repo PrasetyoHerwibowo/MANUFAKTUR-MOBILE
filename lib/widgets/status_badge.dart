@@ -104,7 +104,6 @@ class CustomOrderStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     String text;
 
     switch (status) {
@@ -129,10 +128,10 @@ class CustomOrderStatusBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F5F9),
+        color: const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+          color: const Color(0xFFE2E8F0),
           width: 1,
         ),
       ),
@@ -144,14 +143,14 @@ class CustomOrderStatusBadge extends StatelessWidget {
             height: 6,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: isDark ? Colors.white60 : const Color(0xFF64748B),
+              color: const Color(0xFF64748B),
             ),
           ),
           const SizedBox(width: 6),
           Text(
             text,
             style: GoogleFonts.plusJakartaSans(
-              color: isDark ? Colors.white70 : const Color(0xFF475569),
+              color: const Color(0xFF475569),
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),

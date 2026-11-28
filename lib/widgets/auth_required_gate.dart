@@ -18,7 +18,6 @@ class AuthRequiredGate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Center(
       child: SingleChildScrollView(
@@ -34,7 +33,7 @@ class AuthRequiredGate extends StatelessWidget {
               height: 84,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: isDark ? AppColors.darkSurface : const Color(0xFFFEE2E2),
+                color: const Color(0xFFFEE2E2),
                 border: Border.all(
                   color: AppColors.secondary.withValues(alpha: 0.3),
                   width: 2,
@@ -59,10 +58,10 @@ class AuthRequiredGate extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: BoxDecoration(
-                color: isDark ? Colors.white10 : AppColors.surfaceVariant,
+                color: AppColors.surfaceVariant,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isDark ? Colors.white12 : AppColors.border,
+                  color: AppColors.border,
                 ),
               ),
               child: Row(
@@ -79,7 +78,7 @@ class AuthRequiredGate extends StatelessWidget {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white70 : AppColors.textSecondary,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -94,7 +93,7 @@ class AuthRequiredGate extends StatelessWidget {
               style: GoogleFonts.outfit(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : AppColors.textPrimary,
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 10),
@@ -108,7 +107,7 @@ class AuthRequiredGate extends StatelessWidget {
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 13,
                   height: 1.55,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                  color: AppColors.textSecondary,
                 ),
               ),
             ),
@@ -118,10 +117,10 @@ class AuthRequiredGate extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurface : Colors.white,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: isDark ? Colors.white10 : AppColors.border,
+                  color: AppColors.border,
                 ),
               ),
               child: Column(
@@ -129,19 +128,16 @@ class AuthRequiredGate extends StatelessWidget {
                   _buildSecurityRow(
                     Icons.check_circle_outline_rounded,
                     "Verifikasi Akun Email 10 Digit Acak",
-                    isDark,
                   ),
                   const SizedBox(height: 8),
                   _buildSecurityRow(
                     Icons.fingerprint_rounded,
                     "Enkripsi Token Sanctum & Bebas Bypass",
-                    isDark,
                   ),
                   const SizedBox(height: 8),
                   _buildSecurityRow(
                     Icons.g_mobiledata_rounded,
                     "Dukungan Penuh Google OAuth",
-                    isDark,
                   ),
                 ],
               ),
@@ -192,16 +188,16 @@ class AuthRequiredGate extends StatelessWidget {
                 },
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(
-                    color: isDark ? Colors.white24 : AppColors.border,
+                    color: AppColors.border,
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
+                  backgroundColor: Colors.white,
                 ),
                 icon: Icon(
                   Icons.person_add_alt_1_rounded,
-                  color: isDark ? Colors.white : AppColors.textPrimary,
+                  color: AppColors.textPrimary,
                   size: 18,
                 ),
                 label: Text(
@@ -209,7 +205,7 @@ class AuthRequiredGate extends StatelessWidget {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : AppColors.textPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ),
@@ -220,7 +216,7 @@ class AuthRequiredGate extends StatelessWidget {
     );
   }
 
-  Widget _buildSecurityRow(IconData icon, String text, bool isDark) {
+  Widget _buildSecurityRow(IconData icon, String text) {
     return Row(
       children: [
         Icon(icon, size: 16, color: AppColors.success),
@@ -231,7 +227,7 @@ class AuthRequiredGate extends StatelessWidget {
             style: GoogleFonts.plusJakartaSans(
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              color: isDark ? Colors.white70 : AppColors.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
         ),

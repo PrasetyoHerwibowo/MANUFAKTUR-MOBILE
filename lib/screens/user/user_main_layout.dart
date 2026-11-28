@@ -76,7 +76,6 @@ class _UserMainLayoutState extends State<UserMainLayout> {
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
     final unreadCount = appState.unreadNotificationsCount;
 
     // Tampilkan notifikasi real-time jika ada pembaruan status pesanan dari admin website
@@ -124,14 +123,14 @@ class _UserMainLayoutState extends State<UserMainLayout> {
     }
 
     return Scaffold(
-      appBar: _buildAppBar(context, appState, isDark, unreadCount),
+      appBar: _buildAppBar(context, appState, unreadCount),
       body: _buildBody(appState),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : Colors.white,
+          color: Colors.white,
           border: Border(
             top: BorderSide(
-              color: isDark ? Colors.white12 : AppColors.border,
+              color: AppColors.border,
               width: 1,
             ),
           ),
@@ -149,7 +148,7 @@ class _UserMainLayoutState extends State<UserMainLayout> {
             appState.setUserTabIndex(index);
           },
           type: BottomNavigationBarType.fixed,
-          backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
+          backgroundColor: Colors.white,
           elevation: 0,
           selectedItemColor: AppColors.secondary,
           unselectedItemColor: AppColors.textMuted,
@@ -189,21 +188,21 @@ class _UserMainLayoutState extends State<UserMainLayout> {
   }
 
   PreferredSizeWidget _buildAppBar(
-      BuildContext context, AppState appState, bool isDark, int unreadCount) {
+      BuildContext context, AppState appState, int unreadCount) {
     if (appState.userTabIndex == 0) {
       // Modern Clean Top Bar (Search bar luas)
       return AppBar(
-        backgroundColor: isDark ? AppColors.darkBackground : Colors.white,
+        backgroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         titleSpacing: 16,
         title: Container(
           height: 42,
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant, // Zinc 100
+            color: AppColors.surfaceVariant, // Zinc 100
             borderRadius: BorderRadius.circular(999), // Web Pill Shape
             border: Border.all(
-              color: isDark ? AppColors.darkBorder : AppColors.border,
+              color: AppColors.border,
               width: 1,
             ),
           ),
@@ -215,7 +214,7 @@ class _UserMainLayoutState extends State<UserMainLayout> {
             },
             style: GoogleFonts.inter(
               fontSize: 12.5,
-              color: isDark ? Colors.white : AppColors.textPrimary,
+              color: AppColors.textPrimary,
             ),
             decoration: InputDecoration(
               hintText: "Cari tipe mesin, roaster, grinder...",
@@ -249,19 +248,6 @@ class _UserMainLayoutState extends State<UserMainLayout> {
           ),
         ),
         actions: [
-          // Theme Toggle (Moon / Sun)
-          IconButton(
-            icon: Icon(
-              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              color: isDark ? Colors.white70 : AppColors.textSecondary,
-              size: 20,
-            ),
-            tooltip: "Ganti Tema",
-            onPressed: () {
-              appState.toggleTheme();
-            },
-          ),
-
           // Notification Bell with Badge
           Stack(
             alignment: Alignment.center,
@@ -269,7 +255,7 @@ class _UserMainLayoutState extends State<UserMainLayout> {
               IconButton(
                 icon: Icon(
                   Icons.notifications_none_rounded,
-                  color: isDark ? Colors.white : AppColors.textPrimary,
+                  color: AppColors.textPrimary,
                   size: 22,
                 ),
                 tooltip: "Notifikasi",
@@ -314,7 +300,7 @@ class _UserMainLayoutState extends State<UserMainLayout> {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(
-            color: isDark ? Colors.white10 : AppColors.border,
+            color: AppColors.border,
             height: 1,
           ),
         ),
@@ -329,7 +315,7 @@ class _UserMainLayoutState extends State<UserMainLayout> {
       ];
 
       return AppBar(
-        backgroundColor: isDark ? AppColors.darkBackground : Colors.white,
+        backgroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         title: Text(
@@ -337,25 +323,17 @@ class _UserMainLayoutState extends State<UserMainLayout> {
           style: GoogleFonts.plusJakartaSans(
             fontSize: 16.5,
             fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+            color: const Color(0xFF0F172A),
           ),
         ),
         actions: [
-          IconButton(
-            icon: Icon(
-              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              color: isDark ? Colors.white70 : AppColors.textSecondary,
-              size: 20,
-            ),
-            onPressed: () => appState.toggleTheme(),
-          ),
           Stack(
             alignment: Alignment.center,
             children: [
               IconButton(
                 icon: Icon(
                   Icons.notifications_none_rounded,
-                  color: isDark ? Colors.white : AppColors.textPrimary,
+                  color: AppColors.textPrimary,
                   size: 22,
                 ),
                 onPressed: () {
@@ -396,7 +374,7 @@ class _UserMainLayoutState extends State<UserMainLayout> {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(
-            color: isDark ? Colors.white10 : AppColors.border,
+            color: AppColors.border,
             height: 1,
           ),
         ),

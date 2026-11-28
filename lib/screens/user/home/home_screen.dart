@@ -5,8 +5,8 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../../../providers/app_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/models/product_model.dart';
+import '../../../core/utils/whatsapp_launcher.dart';
 import '../catalog/product_detail_screen.dart';
-import '../info/contact_whatsapp_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback? onNavigateToCatalog;
@@ -69,7 +69,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
     final filteredProducts = appState.filteredProducts;
 
     return RefreshIndicator(
@@ -83,25 +82,25 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 10),
 
             // 1. Industrial Hero Showcase Banner (Align with Web)
-            _buildHeroShowcase(context, isDark),
+            _buildHeroShowcase(context),
 
             const SizedBox(height: 14),
 
             // 2. Category Selector (Horizontal Pills)
-            _buildCategorySelector(appState, isDark),
+            _buildCategorySelector(appState),
 
             const SizedBox(height: 16),
 
             // 4. Section Header: Title & Count
-            _buildSectionHeader(context, appState, isDark, filteredProducts.length),
+            _buildSectionHeader(context, appState, filteredProducts.length),
 
             const SizedBox(height: 10),
 
             // 5. Product Display (Clean 2-Column Grid View)
             if (filteredProducts.isEmpty)
-              _buildEmptyState(appState, isDark)
+              _buildEmptyState(appState)
             else
-              _buildProductGrid(context, appState, isDark, filteredProducts),
+              _buildProductGrid(context, appState, filteredProducts),
 
             const SizedBox(height: 28),
           ],
@@ -111,7 +110,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ================= 2. SERIES NAVIGATION TABS (ZINC MONOCHROME PILLS) =================
-  Widget _buildCategorySelector(AppState appState, bool isDark) {
+  Widget _buildCategorySelector(AppState appState) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
@@ -122,11 +121,11 @@ class _HomeScreenState extends State<HomeScreen> {
           final label = item['title'].toString();
           final isSelected = appState.selectedCommodity == item['id'];
 
-          final Color activeBg = isDark ? Colors.white : AppColors.primary; // Zinc 950
-          final Color activeTextColor = isDark ? AppColors.primary : Colors.white;
-          final Color inactiveBg = isDark ? AppColors.darkSurface : AppColors.surfaceVariant; // Zinc 100
-          final Color inactiveBorder = isDark ? AppColors.darkBorder : AppColors.border; // Zinc 200
-          final Color inactiveTextColor = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+          final Color activeBg = AppColors.primary; // Zinc 950
+          final Color activeTextColor = Colors.white;
+          final Color inactiveBg = AppColors.surfaceVariant; // Zinc 100
+          final Color inactiveBorder = AppColors.border; // Zinc 200
+          final Color inactiveTextColor = AppColors.textSecondary;
 
           return Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -152,7 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     boxShadow: isSelected
                         ? [
                             BoxShadow(
-                              color: (isDark ? Colors.white : Colors.black).withValues(alpha: 0.15),
+                              color: (Colors.black).withValues(alpha: 0.15),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             )
@@ -189,7 +188,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ================= 1. INDUSTRIAL HERO SHOWCASE (WEB ALIGNED) =================
-  Widget _buildHeroShowcase(BuildContext context, bool isDark) {
+  Widget _buildHeroShowcase(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
@@ -353,12 +352,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: Colors.transparent,
                           child: InkWell(
                             onTap: () {
-                              Navigator.push(
+                              WhatsappLauncher.open(
                                 context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const ContactWhatsappScreen(),
-                                ),
+                                context.read<AppState>().company.contactNumber,
                               );
                             },
                             borderRadius: BorderRadius.circular(999),
@@ -411,7 +407,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ================= 4. SECTION HEADER =================
   Widget _buildSectionHeader(
-      BuildContext context, AppState appState, bool isDark, int count) {
+      BuildContext context, AppState appState, int count) {
     String headerTitle = "Katalog Seluruh Mesin";
     if (appState.searchQuery.isNotEmpty) {
       headerTitle = 'Pencarian: "${appState.searchQuery}"';
@@ -434,16 +430,16 @@ class _HomeScreenState extends State<HomeScreen> {
               fontSize: 15.5,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.3,
-              color: isDark ? Colors.white : AppColors.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
+              color: AppColors.surfaceVariant,
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
-                color: isDark ? AppColors.darkBorder : AppColors.border,
+                color: AppColors.border,
                 width: 0.8,
               ),
             ),
@@ -452,7 +448,7 @@ class _HomeScreenState extends State<HomeScreen> {
               style: GoogleFonts.inter(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                color: AppColors.textSecondary,
               ),
             ),
           ),
@@ -463,7 +459,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ================= 5. 2-COLUMN PRODUCT GRID =================
   Widget _buildProductGrid(
-      BuildContext context, AppState appState, bool isDark, List<ProductModel> products) {
+      BuildContext context, AppState appState, List<ProductModel> products) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: GridView.builder(
@@ -478,27 +474,27 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         itemBuilder: (context, index) {
           final product = products[index];
-          return _buildProductCard(context, product, isDark);
+          return _buildProductCard(context, product);
         },
       ),
     );
   }
 
-  Widget _buildProductCard(BuildContext context, ProductModel product, bool isDark) {
+  Widget _buildProductCard(BuildContext context, ProductModel product) {
     final isCoffee = product.commodity == 'Kopi';
     final hasMultipleModels = isCoffee && product.capacityModels.isNotEmpty;
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCardBg : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.border,
+          color: AppColors.border,
           width: 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -531,7 +527,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       loadingBuilder: (context, child, loadingProgress) {
                         if (loadingProgress == null) return child;
                         return Container(
-                          color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
+                          color: AppColors.surfaceVariant,
                           child: const Center(
                             child: SizedBox(
                               width: 20,
@@ -545,7 +541,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                       },
                       errorBuilder: (context, error, stackTrace) => Container(
-                        color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
+                        color: AppColors.surfaceVariant,
                         child: Center(
                           child: Icon(
                             isCoffee ? Icons.coffee_rounded : Icons.spa_rounded,
@@ -564,14 +560,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF18181B).withValues(alpha: 0.90)
-                            : Colors.white.withValues(alpha: 0.92),
+                        color: Colors.white.withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.15)
-                              : AppColors.border,
+                          color: AppColors.border,
                           width: 0.8,
                         ),
                         boxShadow: [
@@ -588,7 +580,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontSize: 9,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 0.2,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ),
@@ -631,7 +623,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             height: 1.25,
-                            color: isDark ? Colors.white : AppColors.textPrimary,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -655,9 +647,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 style: GoogleFonts.inter(
                                   fontSize: 9.5,
                                   fontWeight: FontWeight.w500,
-                                  color: isDark
-                                      ? AppColors.darkTextSecondary
-                                      : AppColors.textSecondary,
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
                             ),
@@ -672,9 +662,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       decoration: BoxDecoration(
                         border: Border(
                           top: BorderSide(
-                            color: isDark
-                                ? AppColors.darkBorder
-                                : AppColors.border.withValues(alpha: 0.6),
+                            color: AppColors.border.withValues(alpha: 0.6),
                             width: 0.8,
                           ),
                         ),
@@ -706,7 +694,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.2,
-                                    color: isDark ? Colors.white : AppColors.textPrimary,
+                                    color: AppColors.textPrimary,
                                   ),
                                 ),
                               ],
@@ -716,11 +704,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             width: 26,
                             height: 26,
                             decoration: BoxDecoration(
-                              color: isDark ? Colors.white : AppColors.primary,
+                              color: AppColors.primary,
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: (isDark ? Colors.white : Colors.black)
+                                  color: (Colors.black)
                                       .withValues(alpha: 0.15),
                                   blurRadius: 4,
                                   offset: const Offset(0, 1),
@@ -730,7 +718,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Icon(
                               Icons.arrow_forward_rounded,
                               size: 13,
-                              color: isDark ? AppColors.primary : Colors.white,
+                              color: Colors.white,
                             ),
                           ),
                         ],
@@ -747,15 +735,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // ================= 5B. EMPTY STATE =================
-  Widget _buildEmptyState(AppState appState, bool isDark) {
+  Widget _buildEmptyState(AppState appState) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCardBg : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.border,
+          color: AppColors.border,
         ),
       ),
       child: Center(
@@ -773,7 +761,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.3,
-                color: isDark ? Colors.white : AppColors.textPrimary,
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 4),
@@ -782,7 +770,7 @@ class _HomeScreenState extends State<HomeScreen> {
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
                 fontSize: 11,
-                color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
+                color: AppColors.textMuted,
               ),
             ),
             const SizedBox(height: 14),
@@ -796,8 +784,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: isDark ? Colors.white : AppColors.primary,
-                foregroundColor: isDark ? AppColors.primary : Colors.white,
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999),

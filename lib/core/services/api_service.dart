@@ -1,15 +1,17 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
 import '../models/product_model.dart';
 
 class ApiService {
   // Candidate URLs in priority order
   static final List<String> candidateBaseUrls = [
-    'http://127.0.0.1:8000/api',       // Fast via ADB reverse on physical Android or Windows/Web
-    'http://192.168.1.4:8000/api',     // Active Wi-Fi network (Physical Android)
-    'http://192.168.1.5:8000/api',     // Secondary Wi-Fi fallback
-    'http://10.0.2.2:8000/api',        // Android Emulator
+    'http://127.0.0.1:8000/api', // Fast via ADB reverse on physical Android or Windows/Web
+    'http://192.168.1.4:8000/api', // Active Wi-Fi network (Physical Android)
+    'http://192.168.1.5:8000/api', // Secondary Wi-Fi fallback
+    'http://10.0.2.2:8000/api', // Android Emulator
     'http://localhost/MANUFAKTUR/public/api',
   ];
 
@@ -23,10 +25,10 @@ class ApiService {
   }
 
   static Map<String, String> get _headers => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (authToken != null) 'Authorization': 'Bearer $authToken',
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    if (authToken != null) 'Authorization': 'Bearer $authToken',
+  };
 
   /// Helper untuk mengirim POST request dengan auto-fallback jika koneksi pertama gagal
   static Future<http.Response> _postRequest(
@@ -35,16 +37,27 @@ class ApiService {
     Duration timeout = const Duration(seconds: 25),
   }) async {
     final payload = jsonEncode(body);
-    List<String> urlsToTry = [baseUrl];
-    for (final u in candidateBaseUrls) {
-      if (!urlsToTry.contains(u)) urlsToTry.add(u);
-    }
+    // Jika baseUrl sudah terverifikasi sebelumnya, langsung pakai baseUrl agar tidak
+    // membuang waktu ratusan detik mencoba IP LAN mati.
+    final List<String> urlsToTry = _baseUrlVerified
+        ? [baseUrl]
+        : [
+            baseUrl,
+            for (final u in candidateBaseUrls)
+              if (u != baseUrl) u,
+          ];
 
     Exception? lastException;
-    for (final base in urlsToTry) {
+    for (int i = 0; i < urlsToTry.length; i++) {
+      final base = urlsToTry[i];
+      final attemptTimeout = (i == 0 || _baseUrlVerified)
+          ? timeout
+          : const Duration(seconds: 5);
       try {
         final uri = Uri.parse('$base$endpoint');
-        final res = await http.post(uri, headers: _headers, body: payload).timeout(timeout);
+        final res = await http
+            .post(uri, headers: _headers, body: payload)
+            .timeout(attemptTimeout);
         baseUrl = base;
         _baseUrlVerified = true;
         return res;
@@ -53,7 +66,8 @@ class ApiService {
         debugPrint('ApiService POST connection failed on $base$endpoint: $e');
       }
     }
-    throw lastException ?? Exception('Semua jalur koneksi backend gagal dihubungi.');
+    throw lastException ??
+        Exception('Semua jalur koneksi backend gagal dihubungi.');
   }
 
   /// Helper untuk mengirim GET request dengan auto-fallback jika koneksi pertama gagal
@@ -61,16 +75,25 @@ class ApiService {
     String endpoint, {
     Duration timeout = const Duration(seconds: 15),
   }) async {
-    List<String> urlsToTry = [baseUrl];
-    for (final u in candidateBaseUrls) {
-      if (!urlsToTry.contains(u)) urlsToTry.add(u);
-    }
+    final List<String> urlsToTry = _baseUrlVerified
+        ? [baseUrl]
+        : [
+            baseUrl,
+            for (final u in candidateBaseUrls)
+              if (u != baseUrl) u,
+          ];
 
     Exception? lastException;
-    for (final base in urlsToTry) {
+    for (int i = 0; i < urlsToTry.length; i++) {
+      final base = urlsToTry[i];
+      final attemptTimeout = (i == 0 || _baseUrlVerified)
+          ? timeout
+          : const Duration(seconds: 4);
       try {
         final uri = Uri.parse('$base$endpoint');
-        final res = await http.get(uri, headers: _headers).timeout(timeout);
+        final res = await http
+            .get(uri, headers: _headers)
+            .timeout(attemptTimeout);
         baseUrl = base;
         _baseUrlVerified = true;
         return res;
@@ -79,7 +102,8 @@ class ApiService {
         debugPrint('ApiService GET connection failed on $base$endpoint: $e');
       }
     }
-    throw lastException ?? Exception('Semua jalur koneksi backend gagal dihubungi.');
+    throw lastException ??
+        Exception('Semua jalur koneksi backend gagal dihubungi.');
   }
 
   // ==========================================
@@ -87,15 +111,15 @@ class ApiService {
   // ==========================================
 
   /// Login Akun (Terproteksi cek aktivasi akun & hash password)
-  static Future<Map<String, dynamic>> login(String email, String password) async {
+  static Future<Map<String, dynamic>> login(
+    String email,
+    String password,
+  ) async {
     try {
-      final response = await _postRequest(
-        '/login',
-        {
-          'email': email.trim(),
-          'password': password,
-        },
-      );
+      final response = await _postRequest('/login', {
+        'email': email.trim(),
+        'password': password,
+      });
 
       final data = jsonDecode(response.body);
 
@@ -107,7 +131,8 @@ class ApiService {
           'user': data['user'],
           'message': data['message'] ?? 'Login berhasil',
         };
-      } else if (response.statusCode == 403 && data['needs_activation'] == true) {
+      } else if (response.statusCode == 403 &&
+          data['needs_activation'] == true) {
         return {
           'success': false,
           'needs_activation': true,
@@ -136,42 +161,43 @@ class ApiService {
     required String password,
     String? company,
     String? phone,
+    String? address,
   }) async {
     try {
-      final response = await _postRequest(
-        '/register',
-        {
-          'name': name.trim(),
-          'email': email.trim(),
-          'password': password,
-          'company': company,
-          'phone': phone,
-        },
-        timeout: const Duration(seconds: 30),
-      );
+      final response = await _postRequest('/register', {
+        'name': name.trim(),
+        'email': email.trim(),
+        'password': password,
+        'company': company,
+        'phone': phone,
+        if (address != null && address.trim().isNotEmpty)
+          'address': address.trim(),
+      }, timeout: const Duration(seconds: 30));
 
       final data = jsonDecode(response.body);
 
-      if (response.statusCode == 201 || (response.statusCode == 200 && data['success'] == true)) {
+      if (response.statusCode == 201 ||
+          (response.statusCode == 200 && data['success'] == true)) {
         return {
           'success': true,
           'needs_activation': true,
           'email': data['email'] ?? email,
-          'message': data['message'] ?? 'Pendaftaran berhasil. Silakan periksa email Anda.',
+          'message':
+              data['message'] ??
+              'Pendaftaran berhasil. Silakan periksa email Anda.',
         };
       } else {
         return {
           'success': false,
-          'message': data['message'] ?? 'Pendaftaran gagal. Periksa kembali kelengkapan data.',
+          'message':
+              data['message'] ??
+              'Pendaftaran gagal. Periksa kembali kelengkapan data.',
           'errors': data['errors'],
         };
       }
     } catch (e) {
       debugPrint('ApiService register exception: $e');
-      return {
-        'success': false,
-        'message': 'Koneksi ke server gagal: $e',
-      };
+      return {'success': false, 'message': 'Koneksi ke server gagal: $e'};
     }
   }
 
@@ -181,13 +207,10 @@ class ApiService {
     required String code,
   }) async {
     try {
-      final response = await _postRequest(
-        '/auth/verify-activation',
-        {
-          'email': email.trim(),
-          'code': code.trim().toUpperCase(),
-        },
-      );
+      final response = await _postRequest('/auth/verify-activation', {
+        'email': email.trim(),
+        'code': code.trim().toUpperCase(),
+      });
 
       final data = jsonDecode(response.body);
 
@@ -202,54 +225,50 @@ class ApiService {
       } else {
         return {
           'success': false,
-          'message': data['message'] ?? 'Kode verifikasi tidak cocok atau kadaluwarsa.',
+          'message':
+              data['message'] ??
+              'Kode verifikasi tidak cocok atau kadaluwarsa.',
         };
       }
     } catch (e) {
       debugPrint('ApiService verifyActivation exception: $e');
-      return {
-        'success': false,
-        'message': 'Gagal melakukan verifikasi: $e',
-      };
+      return {'success': false, 'message': 'Gagal melakukan verifikasi: $e'};
     }
   }
 
   /// Kirim Ulang 10 Digit Kode Aktivasi ke Email
   static Future<Map<String, dynamic>> resendActivationCode(String email) async {
     try {
-      final response = await _postRequest(
-        '/auth/resend-code',
-        {'email': email.trim()},
-        timeout: const Duration(seconds: 25),
-      );
+      final response = await _postRequest('/auth/resend-code', {
+        'email': email.trim(),
+      }, timeout: const Duration(seconds: 25));
 
       final data = jsonDecode(response.body);
       return {
         'success': data['success'] == true,
-        'message': data['message'] ?? 'Kode baru telah dikirimkan ke email Anda.',
+        'message':
+            data['message'] ?? 'Kode baru telah dikirimkan ke email Anda.',
       };
     } catch (e) {
       debugPrint('ApiService resendActivationCode exception: $e');
-      return {
-        'success': false,
-        'message': 'Gagal mengirim ulang kode: $e',
-      };
+      return {'success': false, 'message': 'Gagal mengirim ulang kode: $e'};
     }
   }
 
   /// Permintaan Reset Password (Kirim 10 digit kode acak ke email)
   static Future<Map<String, dynamic>> forgotPassword(String email) async {
     try {
-      final response = await _postRequest(
-        '/auth/forgot-password',
-        {'email': email.trim()},
-        timeout: const Duration(seconds: 25),
-      );
+      final response = await _postRequest('/auth/forgot-password', {
+        'email': email.trim(),
+      }, timeout: const Duration(seconds: 25));
 
       final data = jsonDecode(response.body);
       return {
-        'success': (response.statusCode == 200 || response.statusCode == 201) && data['success'] == true,
-        'message': data['message'] ?? 'Kode pemulihan telah dikirimkan ke email Anda.',
+        'success':
+            (response.statusCode == 200 || response.statusCode == 201) &&
+            data['success'] == true,
+        'message':
+            data['message'] ?? 'Kode pemulihan telah dikirimkan ke email Anda.',
       };
     } catch (e) {
       debugPrint('ApiService forgotPassword exception: $e');
@@ -266,13 +285,10 @@ class ApiService {
     required String code,
   }) async {
     try {
-      final response = await _postRequest(
-        '/auth/verify-reset-code',
-        {
-          'email': email.trim(),
-          'code': code.trim().toUpperCase(),
-        },
-      );
+      final response = await _postRequest('/auth/verify-reset-code', {
+        'email': email.trim(),
+        'code': code.trim().toUpperCase(),
+      });
 
       final data = jsonDecode(response.body);
       return {
@@ -281,10 +297,7 @@ class ApiService {
       };
     } catch (e) {
       debugPrint('ApiService verifyResetCode exception: $e');
-      return {
-        'success': false,
-        'message': 'Gagal memverifikasi kode: $e',
-      };
+      return {'success': false, 'message': 'Gagal memverifikasi kode: $e'};
     }
   }
 
@@ -296,16 +309,12 @@ class ApiService {
     required String passwordConfirmation,
   }) async {
     try {
-      final response = await _postRequest(
-        '/auth/reset-password',
-        {
-          'email': email.trim(),
-          'code': code.trim().toUpperCase(),
-          'password': newPassword,
-          'password_confirmation': passwordConfirmation,
-        },
-        timeout: const Duration(seconds: 25),
-      );
+      final response = await _postRequest('/auth/reset-password', {
+        'email': email.trim(),
+        'code': code.trim().toUpperCase(),
+        'password': newPassword,
+        'password_confirmation': passwordConfirmation,
+      }, timeout: const Duration(seconds: 25));
 
       final data = jsonDecode(response.body);
       return {
@@ -314,10 +323,7 @@ class ApiService {
       };
     } catch (e) {
       debugPrint('ApiService resetPassword exception: $e');
-      return {
-        'success': false,
-        'message': 'Gagal memperbarui kata sandi: $e',
-      };
+      return {'success': false, 'message': 'Gagal memperbarui kata sandi: $e'};
     }
   }
 
@@ -331,21 +337,19 @@ class ApiService {
     String? company,
   }) async {
     try {
-      final response = await _postRequest(
-        '/auth/google',
-        {
-          'email': email.trim(),
-          'name': name.trim(),
-          'google_id': googleId,
-          'avatar': avatar,
-          'phone': phone,
-          'company': company,
-        },
-      );
+      final response = await _postRequest('/auth/google', {
+        'email': email.trim(),
+        'name': name.trim(),
+        'google_id': googleId,
+        'avatar': avatar,
+        'phone': phone,
+        'company': company,
+      });
 
       final data = jsonDecode(response.body);
 
-      if ((response.statusCode == 200 || response.statusCode == 201) && data['success'] == true) {
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          data['success'] == true) {
         authToken = data['token'];
         return {
           'success': true,
@@ -385,7 +389,10 @@ class ApiService {
   static Future<Map<String, dynamic>?> getMe() async {
     try {
       if (authToken == null) return null;
-      final response = await _getRequest('/me', timeout: const Duration(seconds: 8));
+      final response = await _getRequest(
+        '/me',
+        timeout: const Duration(seconds: 8),
+      );
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
@@ -397,13 +404,87 @@ class ApiService {
   }
 
   // ==========================================
+  // 1B. PROFIL PERUSAHAAN & ALAMAT CUSTOMER
+  // ==========================================
+
+  /// Profil perusahaan (nama, alamat, nomor telepon admin, rekening) dari backend.
+  static Future<Map<String, dynamic>?> fetchCompanyInfo() async {
+    try {
+      final response = await _getRequest(
+        '/company-info',
+        timeout: const Duration(seconds: 10),
+      );
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body);
+        if (body['success'] == true && body['data'] is Map) {
+          return Map<String, dynamic>.from(body['data'] as Map);
+        }
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchCompanyInfo error: $e');
+    }
+    return null;
+  }
+
+  /// Daftar alamat tersimpan milik customer.
+  static Future<List<Map<String, dynamic>>?> fetchAddresses({
+    String? email,
+  }) async {
+    try {
+      final query = (email != null && email.isNotEmpty)
+          ? '?email=${Uri.encodeQueryComponent(email)}'
+          : '';
+      final response = await _getRequest(
+        '/addresses$query',
+        timeout: const Duration(seconds: 10),
+      );
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body);
+        if (body['success'] == true && body['data'] is List) {
+          return (body['data'] as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+        }
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchAddresses error: $e');
+    }
+    return null;
+  }
+
+  /// Tambah alamat baru customer. Mengembalikan response backend (`success`, `data`, `message`).
+  static Future<Map<String, dynamic>?> addAddress({
+    required String address,
+    String? label,
+    bool isDefault = false,
+    String? email,
+  }) async {
+    try {
+      final response = await _postRequest('/addresses', {
+        'address': address.trim(),
+        if (label != null && label.trim().isNotEmpty) 'label': label.trim(),
+        'is_default': isDefault,
+        if (email != null && email.isNotEmpty) 'email': email,
+      }, timeout: const Duration(seconds: 15));
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (e) {
+      debugPrint('ApiService addAddress error: $e');
+    }
+    return null;
+  }
+
+  // ==========================================
   // 2. KATALOG PRODUK MESIN (PUBLIC)
   // ==========================================
 
   /// Mengambil daftar mesin yang tersedia dari backend Laravel
   static Future<List<ProductModel>?> fetchMachines() async {
     try {
-      final response = await _getRequest('/machines', timeout: const Duration(seconds: 15));
+      final response = await _getRequest(
+        '/machines',
+        timeout: const Duration(seconds: 15),
+      );
 
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
@@ -424,7 +505,10 @@ class ApiService {
 
   static Future<List<Map<String, dynamic>>?> fetchOrders() async {
     try {
-      final response = await _getRequest('/orders', timeout: const Duration(seconds: 15));
+      final response = await _getRequest(
+        '/orders',
+        timeout: const Duration(seconds: 15),
+      );
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
         if (body['success'] == true && body['data'] is List) {
@@ -454,31 +538,36 @@ class ApiService {
     String? email,
   }) async {
     try {
-      final response = await _postRequest(
-        '/orders',
-        {
-          'machine_id': machineId,
-          if (modelCode != null && modelCode.isNotEmpty) 'model_code': modelCode,
-          if (productName != null && productName.isNotEmpty) 'product_name': productName,
-          if (unitPrice != null && unitPrice > 0) 'unit_price': unitPrice,
-          'quantity': quantity,
-          'delivery_address': deliveryAddress,
-          if (customNotes != null && customNotes.isNotEmpty) 'custom_notes': customNotes,
-          if (bankMethod != null && bankMethod.isNotEmpty) 'bank_method': bankMethod,
-          if (dpProof != null && dpProof.isNotEmpty) 'dp_proof': dpProof,
-          if (contactName != null && contactName.isNotEmpty) 'contact_name': contactName,
-          if (phone != null && phone.isNotEmpty) 'phone': phone,
-          if (companyName != null && companyName.isNotEmpty) 'company_name': companyName,
-          if (email != null && email.isNotEmpty) 'email': email,
-        },
-        timeout: const Duration(seconds: 35),
-      );
+      final response = await _postRequest('/orders', {
+        'machine_id': machineId,
+        if (modelCode != null && modelCode.isNotEmpty) 'model_code': modelCode,
+        if (productName != null && productName.isNotEmpty)
+          'product_name': productName,
+        if (unitPrice != null && unitPrice > 0) 'unit_price': unitPrice,
+        'quantity': quantity,
+        'delivery_address': deliveryAddress,
+        if (customNotes != null && customNotes.isNotEmpty)
+          'custom_notes': customNotes,
+        if (bankMethod != null && bankMethod.isNotEmpty)
+          'bank_method': bankMethod,
+        if (dpProof != null && dpProof.isNotEmpty) 'dp_proof': dpProof,
+        if (contactName != null && contactName.isNotEmpty)
+          'contact_name': contactName,
+        if (phone != null && phone.isNotEmpty) 'phone': phone,
+        if (companyName != null && companyName.isNotEmpty)
+          'company_name': companyName,
+        if (email != null && email.isNotEmpty) 'email': email,
+      }, timeout: const Duration(seconds: 35));
 
       final decoded = jsonDecode(response.body);
       if (response.statusCode == 201 || response.statusCode == 200) {
-        return decoded is Map<String, dynamic> ? decoded : {'success': true, 'data': decoded};
+        return decoded is Map<String, dynamic>
+            ? decoded
+            : {'success': true, 'data': decoded};
       } else {
-        debugPrint('createOrder server responded with status ${response.statusCode}: ${response.body}');
+        debugPrint(
+          'createOrder server responded with status ${response.statusCode}: ${response.body}',
+        );
         return decoded is Map<String, dynamic> ? decoded : null;
       }
     } catch (e) {
@@ -487,7 +576,11 @@ class ApiService {
     return null;
   }
 
-  static Future<bool> uploadDpProof(String orderId, String proof, {String? bankMethod}) async {
+  static Future<bool> uploadDpProof(
+    String orderId,
+    String proof, {
+    String? bankMethod,
+  }) async {
     try {
       final payload = <String, dynamic>{'proof': proof};
       if (bankMethod != null && bankMethod.isNotEmpty) {
@@ -506,7 +599,11 @@ class ApiService {
     }
   }
 
-  static Future<bool> uploadPelunasanProof(String orderId, String proof, {String? bankMethod}) async {
+  static Future<bool> uploadPelunasanProof(
+    String orderId,
+    String proof, {
+    String? bankMethod,
+  }) async {
     try {
       final payload = <String, dynamic>{'proof': proof};
       if (bankMethod != null && bankMethod.isNotEmpty) {
@@ -526,7 +623,9 @@ class ApiService {
   }
 
   /// Konfirmasi Unit Terpasang oleh Customer (Tahap 6 -> Tahap 7)
-  static Future<Map<String, dynamic>?> confirmInstallation(String orderId) async {
+  static Future<Map<String, dynamic>?> confirmInstallation(
+    String orderId,
+  ) async {
     try {
       final response = await _postRequest(
         '/orders/$orderId/confirm-installation',
@@ -538,7 +637,9 @@ class ApiService {
       if (response.statusCode == 200 && decoded['success'] == true) {
         return decoded;
       } else {
-        debugPrint('confirmInstallation server responded with status ${response.statusCode}: ${response.body}');
+        debugPrint(
+          'confirmInstallation server responded with status ${response.statusCode}: ${response.body}',
+        );
         return decoded is Map<String, dynamic> ? decoded : null;
       }
     } catch (e) {
@@ -549,7 +650,10 @@ class ApiService {
 
   static Future<Map<String, dynamic>?> fetchInvoiceData(String orderId) async {
     try {
-      final response = await _getRequest('/orders/$orderId/invoice', timeout: const Duration(seconds: 10));
+      final response = await _getRequest(
+        '/orders/$orderId/invoice',
+        timeout: const Duration(seconds: 10),
+      );
 
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
@@ -561,9 +665,15 @@ class ApiService {
     return null;
   }
 
-  static Future<List<dynamic>?> fetchPaymentLogs() async {
+  static Future<List<dynamic>?> fetchPaymentLogs({String? email}) async {
     try {
-      final response = await _getRequest('/payments', timeout: const Duration(seconds: 10));
+      final query = (email != null && email.isNotEmpty)
+          ? '?email=${Uri.encodeQueryComponent(email)}'
+          : '';
+      final response = await _getRequest(
+        '/payments$query',
+        timeout: const Duration(seconds: 10),
+      );
 
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
@@ -578,7 +688,10 @@ class ApiService {
   /// Ambil daftar unit mesin yang dimiliki / dipesan oleh customer
   static Future<List<Map<String, dynamic>>?> fetchMyMachines() async {
     try {
-      final response = await _getRequest('/services/my-machines', timeout: const Duration(seconds: 15));
+      final response = await _getRequest(
+        '/services/my-machines',
+        timeout: const Duration(seconds: 15),
+      );
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
         if (body['success'] == true && body['data'] is List) {
@@ -593,7 +706,10 @@ class ApiService {
 
   static Future<List<dynamic>?> fetchServiceBookings() async {
     try {
-      final response = await _getRequest('/services/bookings', timeout: const Duration(seconds: 15));
+      final response = await _getRequest(
+        '/services/bookings',
+        timeout: const Duration(seconds: 15),
+      );
 
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
@@ -606,15 +722,22 @@ class ApiService {
   }
 
   /// Ambil jadwal ketersediaan servis, status hari & teknisi standby dari backend
-  static Future<List<Map<String, dynamic>>?> fetchAvailableServiceDates({int days = 21}) async {
+  static Future<List<Map<String, dynamic>>?> fetchAvailableServiceDates({
+    int days = 21,
+  }) async {
     try {
-      final response = await _getRequest('/services/available-dates?days=$days', timeout: const Duration(seconds: 15));
+      final response = await _getRequest(
+        '/services/available-dates?days=$days',
+        timeout: const Duration(seconds: 15),
+      );
 
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
         if (body['success'] == true && body['data'] is List) {
           final List rawList = body['data'];
-          return rawList.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          return rawList
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
         }
       }
     } catch (e) {
@@ -636,29 +759,33 @@ class ApiService {
     String? photo,
   }) async {
     try {
-      final response = await _postRequest(
-        '/services/bookings',
-        {
-          'serial_number': serialNumber,
-          'machine_model': machineModel,
-          if (orderId != null && orderId.isNotEmpty) 'order_id': orderId,
-          'service_type': serviceType,
-          'scheduled_date': scheduledDate,
-          if (scheduledTime != null && scheduledTime.isNotEmpty) 'scheduled_time': scheduledTime,
-          'address': address,
-          'issue_description': issueDescription,
-          if (companyName != null && companyName.isNotEmpty) 'company_name': companyName,
-          if (photo != null && photo.isNotEmpty) 'photo': photo,
-        },
-        timeout: const Duration(seconds: 35),
-      );
+      final response = await _postRequest('/services/bookings', {
+        'serial_number': serialNumber,
+        'machine_model': machineModel,
+        if (orderId != null && orderId.isNotEmpty) 'order_id': orderId,
+        'service_type': serviceType,
+        'scheduled_date': scheduledDate,
+        if (scheduledTime != null && scheduledTime.isNotEmpty)
+          'scheduled_time': scheduledTime,
+        'address': address,
+        'issue_description': issueDescription,
+        if (companyName != null && companyName.isNotEmpty)
+          'company_name': companyName,
+        if (photo != null && photo.isNotEmpty) 'photo': photo,
+      }, timeout: const Duration(seconds: 35));
 
       final decoded = jsonDecode(response.body);
       if (response.statusCode == 201 || response.statusCode == 200) {
-        return decoded is Map<String, dynamic> ? decoded : {'success': true, 'data': decoded};
+        return decoded is Map<String, dynamic>
+            ? decoded
+            : {'success': true, 'data': decoded};
       } else {
-        debugPrint('bookingService error ${response.statusCode}: ${response.body}');
-        return decoded is Map<String, dynamic> ? decoded : {'success': false, 'message': 'Gagal menjadwalkan servis'};
+        debugPrint(
+          'bookingService error ${response.statusCode}: ${response.body}',
+        );
+        return decoded is Map<String, dynamic>
+            ? decoded
+            : {'success': false, 'message': 'Gagal menjadwalkan servis'};
       }
     } catch (e) {
       debugPrint('ApiService bookingService error: $e');
@@ -668,7 +795,10 @@ class ApiService {
 
   static Future<List<dynamic>?> fetchWarrantyClaims() async {
     try {
-      final response = await _getRequest('/services/warranty-claims', timeout: const Duration(seconds: 15));
+      final response = await _getRequest(
+        '/services/warranty-claims',
+        timeout: const Duration(seconds: 15),
+      );
 
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
@@ -693,58 +823,287 @@ class ApiService {
     String? address,
   }) async {
     try {
-      if ((filePath != null && filePath.isNotEmpty) || (fileBytes != null && fileBytes.isNotEmpty)) {
-        final uri = Uri.parse('$baseUrl/services/warranty-claims');
-        final request = http.MultipartRequest('POST', uri);
-        request.headers.addAll({
-          'Accept': 'application/json',
-          if (authToken != null) 'Authorization': 'Bearer $authToken',
-        });
-        request.fields['serial_number'] = serialNumber;
-        if (machineModel != null && machineModel.isNotEmpty) {
-          request.fields['machine_model'] = machineModel;
-        }
-        if (orderId != null && orderId.isNotEmpty) {
-          request.fields['order_id'] = orderId;
-        }
-        request.fields['purchase_date'] = purchaseDate;
-        request.fields['damage_description'] = damageDescription;
-        if (address != null && address.isNotEmpty) {
-          request.fields['address'] = address;
+      if ((filePath != null && filePath.isNotEmpty) ||
+          (fileBytes != null && fileBytes.isNotEmpty)) {
+        final urlsToTry = <String>[baseUrl];
+        for (final u in candidateBaseUrls) {
+          if (!urlsToTry.contains(u)) urlsToTry.add(u);
         }
 
-        if (filePath != null && filePath.isNotEmpty) {
-          request.files.add(await http.MultipartFile.fromPath('photo', filePath, filename: fileName));
-        } else if (fileBytes != null) {
-          request.files.add(http.MultipartFile.fromBytes('photo', fileBytes, filename: fileName ?? 'evidence.jpg'));
-        }
+        Exception? lastException;
+        for (final base in urlsToTry) {
+          try {
+            final uri = Uri.parse('$base/services/warranty-claims');
+            final request = http.MultipartRequest('POST', uri);
+            request.headers.addAll({
+              'Accept': 'application/json',
+              if (authToken != null) 'Authorization': 'Bearer $authToken',
+            });
+            request.fields['serial_number'] = serialNumber;
+            if (machineModel != null && machineModel.isNotEmpty) {
+              request.fields['machine_model'] = machineModel;
+            }
+            if (orderId != null && orderId.isNotEmpty) {
+              request.fields['order_id'] = orderId;
+            }
+            request.fields['purchase_date'] = purchaseDate;
+            request.fields['damage_description'] = damageDescription;
+            if (address != null && address.isNotEmpty) {
+              request.fields['address'] = address;
+            }
 
-        final streamed = await request.send().timeout(const Duration(seconds: 60));
-        final response = await http.Response.fromStream(streamed);
-        if (response.statusCode == 201 || response.statusCode == 200) {
-          return jsonDecode(response.body);
+            if (filePath != null && filePath.isNotEmpty) {
+              request.files.add(
+                await http.MultipartFile.fromPath(
+                  'photo',
+                  filePath,
+                  filename: fileName,
+                ),
+              );
+            } else if (fileBytes != null) {
+              request.files.add(
+                http.MultipartFile.fromBytes(
+                  'photo',
+                  fileBytes,
+                  filename: fileName ?? 'evidence.jpg',
+                ),
+              );
+            }
+
+            final streamed = await request.send().timeout(
+              const Duration(seconds: 60),
+            );
+            final response = await http.Response.fromStream(streamed);
+            baseUrl = base;
+            _baseUrlVerified = true;
+
+            final decoded = jsonDecode(response.body);
+            if (decoded is Map<String, dynamic>) {
+              if (response.statusCode == 201 || response.statusCode == 200) {
+                return decoded;
+              }
+              debugPrint(
+                'submitWarrantyClaim error ${response.statusCode}: ${response.body}',
+              );
+              return {
+                'success': false,
+                'message':
+                    decoded['message']?.toString() ??
+                    'Gagal mengirim klaim garansi (${response.statusCode}).',
+              };
+            }
+          } catch (e) {
+            lastException = e is Exception ? e : Exception(e.toString());
+            debugPrint(
+              'ApiService submitWarrantyClaim multipart failed on $base: $e',
+            );
+          }
+        }
+        if (lastException != null) {
+          throw lastException;
         }
       } else {
-        final response = await _postRequest(
-          '/services/warranty-claims',
-          {
-            'serial_number': serialNumber,
-            if (machineModel != null && machineModel.isNotEmpty) 'machine_model': machineModel,
-            if (orderId != null && orderId.isNotEmpty) 'order_id': orderId,
-            'purchase_date': purchaseDate,
-            'damage_description': damageDescription,
-            'photo': photo ?? 'bukti_kerusakan.jpg',
-            if (address != null && address.isNotEmpty) 'address': address,
-          },
-          timeout: const Duration(seconds: 35),
-        );
+        final response = await _postRequest('/services/warranty-claims', {
+          'serial_number': serialNumber,
+          if (machineModel != null && machineModel.isNotEmpty)
+            'machine_model': machineModel,
+          if (orderId != null && orderId.isNotEmpty) 'order_id': orderId,
+          'purchase_date': purchaseDate,
+          'damage_description': damageDescription,
+          if (photo != null && photo.isNotEmpty) 'photo': photo,
+          if (address != null && address.isNotEmpty) 'address': address,
+        }, timeout: const Duration(seconds: 35));
 
-        if (response.statusCode == 201 || response.statusCode == 200) {
-          return jsonDecode(response.body);
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          if (response.statusCode == 201 || response.statusCode == 200) {
+            return decoded;
+          }
+          debugPrint(
+            'submitWarrantyClaim error ${response.statusCode}: ${response.body}',
+          );
+          return {
+            'success': false,
+            'message':
+                decoded['message']?.toString() ??
+                'Gagal mengirim klaim garansi (${response.statusCode}).',
+          };
         }
       }
     } catch (e) {
       debugPrint('ApiService submitWarrantyClaim error: $e');
+      return {
+        'success': false,
+        'message': 'Tidak dapat terhubung ke server backend. Pastikan server aktif dan koneksi tersedia.',
+      };
+    }
+    return null;
+  }
+
+  // ==========================================
+  // 4. CUSTOM ORDERS / RFQ (OPTION 1)
+  // ==========================================
+
+  /// Ambil daftar pengajuan Custom Order milik customer dari backend.
+  static Future<List<Map<String, dynamic>>?> fetchCustomOrders({
+    String? email,
+  }) async {
+    try {
+      final query = (email != null && email.isNotEmpty)
+          ? '?email=${Uri.encodeQueryComponent(email)}'
+          : '';
+      final response = await _getRequest(
+        '/custom-orders$query',
+        timeout: const Duration(seconds: 15),
+      );
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body);
+        if (body['success'] == true && body['data'] is List) {
+          return (body['data'] as List)
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+        }
+      }
+    } catch (e) {
+      debugPrint('ApiService fetchCustomOrders error: $e');
+    }
+    return null;
+  }
+
+  /// Kirim pengajuan Custom Order baru ke backend (tanpa input budget dari customer).
+  static Future<Map<String, dynamic>?> createCustomOrder({
+    dynamic machineId,
+    required String machineName,
+    required String desiredCapacity,
+    String? desiredDimension,
+    required String powerSource,
+    required int quantity,
+    required String deliveryAddress,
+    String? notes,
+    String? attachment,
+    String? email,
+    String? phone,
+    String? companyName,
+    String? contactName,
+  }) async {
+    try {
+      final payload = <String, dynamic>{
+        if (machineId != null && machineId.toString().isNotEmpty)
+          'machine_id': machineId,
+        'machine_name': machineName.trim(),
+        'desired_capacity': desiredCapacity.trim(),
+        if (desiredDimension != null && desiredDimension.trim().isNotEmpty)
+          'desired_dimension': desiredDimension.trim(),
+        'power_source': powerSource.trim(),
+        'quantity': quantity,
+        'delivery_address': deliveryAddress.trim(),
+        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        if (attachment != null && attachment.isNotEmpty)
+          'attachment': attachment,
+        if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+        if (companyName != null && companyName.trim().isNotEmpty)
+          'company_name': companyName.trim(),
+        if (contactName != null && contactName.trim().isNotEmpty)
+          'contact_name': contactName.trim(),
+      };
+
+      final response = await _postRequest(
+        '/custom-orders',
+        payload,
+        timeout: const Duration(seconds: 35),
+      );
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        if (response.statusCode == 201 || response.statusCode == 200) {
+          return decoded;
+        }
+        debugPrint(
+          'createCustomOrder error ${response.statusCode}: ${response.body}',
+        );
+        return {
+          'success': false,
+          'message':
+              decoded['message']?.toString() ??
+              'Gagal mengirim pengajuan custom order (${response.statusCode}).',
+          'errors': decoded['errors'],
+        };
+      }
+    } catch (e) {
+      debugPrint('ApiService createCustomOrder error: $e');
+      return {
+        'success': false,
+        'message': 'Tidak dapat terhubung ke server backend. Pastikan server aktif dan koneksi tersedia.',
+      };
+    }
+    return null;
+  }
+
+  /// Customer menyetujui penawaran harga Admin -> otomatis membuat Order PO (DP 50%).
+  static Future<Map<String, dynamic>?> acceptCustomOrder(
+    String id, {
+    String? email,
+    String? bankMethod,
+    String? dpProof,
+  }) async {
+    try {
+      final response = await _postRequest('/custom-orders/$id/accept', {
+        if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+        if (bankMethod != null && bankMethod.trim().isNotEmpty)
+          'bank_method': bankMethod.trim(),
+        if (dpProof != null && dpProof.trim().isNotEmpty)
+          'dp_proof': dpProof.trim(),
+      }, timeout: const Duration(seconds: 35));
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        if (response.statusCode == 200 || response.statusCode == 201) {
+          return decoded;
+        }
+        return {
+          'success': false,
+          'message':
+              decoded['message']?.toString() ??
+              'Gagal menyetujui penawaran (${response.statusCode}).',
+        };
+      }
+    } catch (e) {
+      debugPrint('ApiService acceptCustomOrder error: $e');
+      return {
+        'success': false,
+        'message': 'Tidak dapat terhubung ke server backend.',
+      };
+    }
+    return null;
+  }
+
+  /// Customer menolak penawaran harga Admin.
+  static Future<Map<String, dynamic>?> rejectCustomOrder(
+    String id, {
+    String? reason,
+  }) async {
+    try {
+      final response = await _postRequest('/custom-orders/$id/reject', {
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      }, timeout: const Duration(seconds: 20));
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        if (response.statusCode == 200) {
+          return decoded;
+        }
+        return {
+          'success': false,
+          'message':
+              decoded['message']?.toString() ??
+              'Gagal menolak penawaran (${response.statusCode}).',
+        };
+      }
+    } catch (e) {
+      debugPrint('ApiService rejectCustomOrder error: $e');
+      return {
+        'success': false,
+        'message': 'Tidak dapat terhubung ke server backend.',
+      };
     }
     return null;
   }

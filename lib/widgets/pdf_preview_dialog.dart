@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+
+import '../core/models/company_info.dart';
+import '../core/services/api_service.dart';
 import '../core/theme/app_colors.dart';
+import '../core/utils/invoice_pdf_builder.dart';
+import '../core/utils/manual_book_pdf_builder.dart';
+import '../core/utils/pdf_saver.dart';
 import '../providers/app_state.dart';
 
-class PdfPreviewModal extends StatelessWidget {
+class PdfPreviewModal extends StatefulWidget {
   final String title;
   final String subtitle;
-  final String pdfType; // 'INVOICE', 'MANUAL_BOOK', 'QUOTATION', 'FAKTUR_PAJAK'
+  final String pdfType; // 'INVOICE', 'MANUAL_BOOK', 'QUOTATION'
   final Map<String, dynamic>? data;
 
   const PdfPreviewModal({
@@ -19,13 +26,450 @@ class PdfPreviewModal extends StatelessWidget {
   });
 
   @override
+  State<PdfPreviewModal> createState() => _PdfPreviewModalState();
+}
+
+class _PdfPreviewModalState extends State<PdfPreviewModal> {
+  Map<String, dynamic>? _remoteInvoice;
+  bool _isLoadingInvoice = false;
+  bool _isDownloading = false;
+
+  bool get _isInvoice =>
+      widget.pdfType == 'INVOICE' || widget.pdfType == 'FAKTUR_PAJAK';
+
+  bool get _isManualBook => widget.pdfType == 'MANUAL_BOOK';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isInvoice) {
+      _loadInvoiceFromBackend();
+    }
+  }
+
+  Future<void> _loadInvoiceFromBackend() async {
+    final orderIdOrCode =
+        (widget.data?['orderId'] ?? widget.data?['poNumber'] ?? widget.subtitle)
+            .toString()
+            .trim();
+    if (orderIdOrCode.isEmpty) return;
+
+    setState(() => _isLoadingInvoice = true);
+    try {
+      final fetched = await ApiService.fetchInvoiceData(orderIdOrCode);
+      if (mounted && fetched != null) {
+        setState(() => _remoteInvoice = fetched);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingInvoice = false);
+      }
+    }
+  }
+
+  String _formatRupiah(num value) {
+    final formatted = value
+        .toStringAsFixed(0)
+        .replaceAllMapped(
+          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+          (Match m) => '${m[1]}.',
+        );
+    return 'Rp $formatted';
+  }
+
+  String _todayFormatted() {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    final now = DateTime.now();
+    final day = now.day.toString().padLeft(2, '0');
+    return '$day ${months[now.month - 1]} ${now.year}';
+  }
+
+  String get _displayHeaderTitle {
+    if (_isInvoice) {
+      if (widget.title.toLowerCase().contains('faktur')) {
+        return 'Invoice Pembayaran';
+      }
+      return widget.title.trim().isEmpty ? 'Invoice Pembayaran' : widget.title;
+    }
+    return widget.title;
+  }
+
+  String get _badgeLabel {
+    if (_isInvoice) return 'INVOICE';
+    return widget.pdfType;
+  }
+
+  List<BankAccountInfo> _resolveBankAccounts(CompanyInfo company) {
+    final remoteBanks = _remoteInvoice?['bank_accounts'];
+    if (remoteBanks is List && remoteBanks.isNotEmpty) {
+      final parsed = <BankAccountInfo>[];
+      for (final item in remoteBanks) {
+        if (item is Map) {
+          parsed.add(BankAccountInfo.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+      if (parsed.isNotEmpty) return parsed;
+    }
+    return company.bankAccounts;
+  }
+
+  BankAccountInfo? _matchBankAccount(
+    String? hint,
+    List<BankAccountInfo> banks,
+  ) {
+    if (hint == null || hint.trim().isEmpty) return null;
+    final lower = hint.toLowerCase();
+    final digits = hint.replaceAll(RegExp(r'[^0-9]'), '');
+    for (final b in banks) {
+      if (digits.length >= 6 &&
+          b.rawNumber.isNotEmpty &&
+          digits.contains(b.rawNumber)) {
+        return b;
+      }
+      if (lower.contains(b.code.toLowerCase()) ||
+          lower.contains(b.shortName.toLowerCase()) ||
+          lower.contains(b.bankName.toLowerCase())) {
+        return b;
+      }
+    }
+    return null;
+  }
+
+  _ResolvedInvoice _resolveInvoiceData(CompanyInfo company) {
+    final remote = _remoteInvoice;
+    final local = widget.data;
+    final banks = _resolveBankAccounts(company);
+
+    final orderCode =
+        (remote?['po_number'] ?? local?['poNumber'] ?? widget.subtitle)
+            .toString()
+            .trim();
+    final invoiceNumber = (remote?['invoice_number'] ?? 'INV/$orderCode')
+        .toString()
+        .trim();
+    final date = (remote?['date'] ?? local?['orderDate'] ?? _todayFormatted())
+        .toString()
+        .trim();
+    final customerCompany =
+        (remote?['customer_company'] ?? local?['company'] ?? '-')
+            .toString()
+            .trim();
+    final customerName = (remote?['customer_name'] ?? local?['customerName'])
+        ?.toString()
+        .trim();
+    final customerAddress =
+        (remote?['customer_address'] ?? local?['deliveryAddress'])
+            ?.toString()
+            .trim();
+
+    final totalText = remote?['total_amount'] is num
+        ? _formatRupiah(remote!['total_amount'] as num)
+        : (local?['total'] ?? 'Rp 0').toString();
+    final dpText = remote?['dp_amount'] is num
+        ? _formatRupiah(remote!['dp_amount'] as num)
+        : (local?['dp'] ?? 'Rp 0').toString();
+    final pelunasanText = remote?['pelunasan_amount'] is num
+        ? _formatRupiah(remote!['pelunasan_amount'] as num)
+        : (local?['pelunasan'] ?? 'Rp 0').toString();
+
+    final items = <InvoiceItemEntry>[];
+    final remoteItems = remote?['items'];
+    if (remoteItems is List && remoteItems.isNotEmpty) {
+      for (final raw in remoteItems) {
+        if (raw is Map) {
+          final qty = raw['quantity'] is num
+              ? (raw['quantity'] as num).toInt()
+              : 1;
+          final unitPrice = raw['unit_price'] is num
+              ? _formatRupiah(raw['unit_price'] as num)
+              : totalText;
+          final subtotal = raw['subtotal'] is num
+              ? _formatRupiah(raw['subtotal'] as num)
+              : totalText;
+          items.add(
+            InvoiceItemEntry(
+              name: (raw['name'] ?? local?['productName'] ?? 'Mesin Industri')
+                  .toString(),
+              quantity: qty,
+              unitPriceText: unitPrice,
+              subtotalText: subtotal,
+            ),
+          );
+        }
+      }
+    }
+    if (items.isEmpty) {
+      final qty = local?['quantity'] is int ? local!['quantity'] as int : 1;
+      items.add(
+        InvoiceItemEntry(
+          name: (local?['productName'] ?? 'Mesin Industri PT MDI').toString(),
+          quantity: qty,
+          unitPriceText: totalText,
+          subtotalText: totalText,
+        ),
+      );
+    }
+
+    final payments = <InvoicePaymentEntry>[];
+    final remotePayments = remote?['payments'];
+    if (remotePayments is List && remotePayments.isNotEmpty) {
+      for (final raw in remotePayments) {
+        if (raw is! Map) continue;
+        final map = Map<String, dynamic>.from(raw);
+        final type = (map['type'] ?? '').toString().toLowerCase();
+        final label =
+            (map['label'] ??
+                    (type == 'dp'
+                        ? 'Uang Muka (DP 50%)'
+                        : type == 'pelunasan'
+                        ? 'Pelunasan Sisa 50%'
+                        : 'Pembayaran'))
+                .toString();
+        final amountText = map['amount'] is num
+            ? _formatRupiah(map['amount'] as num)
+            : (map['amount']?.toString() ?? '-');
+        final statusRaw = (map['status'] ?? '').toString().toLowerCase();
+        final isPaid =
+            statusRaw == 'lunas' ||
+            statusRaw == 'paid' ||
+            statusRaw == 'verified' ||
+            statusRaw == 'terverifikasi' ||
+            map['is_paid'] == true ||
+            map['is_success'] == true;
+        final statusLabel =
+            (map['status_label'] ??
+                    (isPaid
+                        ? 'Lunas / Terverifikasi'
+                        : (statusRaw == 'gagal' || statusRaw == 'ditolak'
+                              ? 'Ditolak'
+                              : 'Menunggu Verifikasi')))
+                .toString();
+        final paidAt = map['paid_at']?.toString();
+        final paymentCode = map['payment_code']?.toString();
+
+        String? bankName = map['bank_name']?.toString().trim();
+        String? accountNumber = map['account_number']?.toString().trim();
+        String? accountHolder = map['account_holder']?.toString().trim();
+
+        final rawBankAcc = map['bank_account'];
+        if (rawBankAcc is Map) {
+          bankName ??= (rawBankAcc['bank_name'] ?? rawBankAcc['bank'])
+              ?.toString()
+              .trim();
+          accountNumber ??=
+              (rawBankAcc['account_number'] ?? rawBankAcc['account'])
+                  ?.toString()
+                  .trim();
+          accountHolder ??=
+              (rawBankAcc['account_holder'] ?? rawBankAcc['holder'])
+                  ?.toString()
+                  .trim();
+        } else if (rawBankAcc is String && rawBankAcc.trim().isNotEmpty) {
+          final matched = _matchBankAccount(rawBankAcc, banks);
+          if (matched != null) {
+            bankName ??= matched.bankName;
+            accountNumber ??= matched.accountNumber;
+            accountHolder ??= matched.holder;
+          } else {
+            bankName ??= rawBankAcc.trim();
+          }
+        }
+
+        if ((bankName == null || bankName.isEmpty) &&
+            (accountNumber == null || accountNumber.isEmpty)) {
+          final hint = '${map['method'] ?? ''} ${map['notes'] ?? ''}';
+          final matched = _matchBankAccount(hint, banks);
+          if (matched != null) {
+            bankName = matched.bankName;
+            accountNumber = matched.accountNumber;
+            accountHolder ??= matched.holder;
+          }
+        }
+
+        if (bankName != null &&
+            bankName.isNotEmpty &&
+            (accountHolder == null || accountHolder.isEmpty)) {
+          accountHolder = company.name;
+        }
+
+        payments.add(
+          InvoicePaymentEntry(
+            label: label,
+            amountText: amountText,
+            statusLabel: statusLabel,
+            isPaid: isPaid,
+            paidAt: paidAt,
+            bankName: bankName,
+            accountNumber: accountNumber,
+            accountHolder: accountHolder,
+            paymentCode: paymentCode,
+          ),
+        );
+      }
+    }
+
+    final isDpPaid =
+        remote?['is_dp_paid'] == true ||
+        local?['dpPaid'] == true ||
+        payments.any((p) => p.label.toLowerCase().contains('dp') && p.isPaid);
+    final isFullyPaid =
+        remote?['is_fully_paid'] == true ||
+        local?['pelunasanPaid'] == true ||
+        payments.any(
+          (p) => p.label.toLowerCase().contains('pelunasan') && p.isPaid,
+        );
+
+    if (payments.isEmpty) {
+      final dpBank =
+          _matchBankAccount(
+            (local?['dpBank'] ?? local?['bankAccount'])?.toString(),
+            banks,
+          ) ??
+          (isDpPaid && banks.isNotEmpty ? banks.first : null);
+      final pelunasanBank =
+          _matchBankAccount(
+            (local?['pelunasanBank'] ?? local?['bankAccount'])?.toString(),
+            banks,
+          ) ??
+          (isFullyPaid && banks.isNotEmpty ? banks.first : null);
+
+      payments.add(
+        InvoicePaymentEntry(
+          label: 'Uang Muka (DP 50%)',
+          amountText: dpText,
+          statusLabel: isDpPaid ? 'Terbayar' : 'Menunggu Pembayaran',
+          isPaid: isDpPaid,
+          bankName: dpBank?.bankName,
+          accountNumber: dpBank?.accountNumber,
+          accountHolder: dpBank?.holder,
+        ),
+      );
+      payments.add(
+        InvoicePaymentEntry(
+          label: 'Pelunasan Sisa 50%',
+          amountText: pelunasanText,
+          statusLabel: isFullyPaid ? 'Lunas' : 'Belum Dibayar',
+          isPaid: isFullyPaid,
+          bankName: pelunasanBank?.bankName,
+          accountNumber: pelunasanBank?.accountNumber,
+          accountHolder: pelunasanBank?.holder,
+        ),
+      );
+    }
+
+    return _ResolvedInvoice(
+      invoiceNumber: invoiceNumber,
+      orderCode: orderCode,
+      date: date,
+      customerCompany: customerCompany,
+      customerName: customerName,
+      customerAddress: customerAddress,
+      items: items,
+      totalText: totalText,
+      dpText: dpText,
+      pelunasanText: pelunasanText,
+      isDpPaid: isDpPaid,
+      isFullyPaid: isFullyPaid,
+      payments: payments,
+      bankAccounts: banks,
+    );
+  }
+
+  Future<void> _handleDownloadPdf(CompanyInfo company) async {
+    if (_isDownloading) return;
+    setState(() => _isDownloading = true);
+
+    try {
+      if (_isManualBook) {
+        final machineName = (widget.data?['productName'] ?? widget.subtitle)
+            .toString()
+            .trim();
+        final bytes = await ManualBookPdfBuilder.build(
+          company: company,
+          machineName: machineName,
+          modelCode: (widget.data?['modelCode'] ?? '').toString(),
+          capacity: (widget.data?['capacity'] ?? '-').toString(),
+          power: (widget.data?['power'] ?? '-').toString(),
+          powerSource: (widget.data?['powerSource'] ?? '').toString(),
+          dimension: (widget.data?['dimension'] ?? '').toString(),
+          weight: (widget.data?['weight'] ?? '').toString(),
+          material: (widget.data?['material'] ?? '').toString(),
+        );
+        final safeName = machineName
+            .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-')
+            .replaceAll(RegExp(r'^-+|-+$'), '');
+        if (!mounted) return;
+        await PdfSaver.save(
+          context,
+          bytes,
+          'ManualBook-${safeName.isEmpty ? 'Mesin' : safeName}.pdf',
+        );
+      } else {
+        final inv = _resolveInvoiceData(company);
+        final bytes = await InvoicePdfBuilder.build(
+          company: company,
+          invoiceNumber: inv.invoiceNumber,
+          orderCode: inv.orderCode,
+          date: inv.date,
+          customerCompany: inv.customerCompany,
+          customerName: inv.customerName,
+          customerAddress: inv.customerAddress,
+          items: inv.items,
+          totalText: inv.totalText,
+          dpText: inv.dpText,
+          pelunasanText: inv.pelunasanText,
+          isDpPaid: inv.isDpPaid,
+          isFullyPaid: inv.isFullyPaid,
+          payments: inv.payments,
+          bankAccounts: inv.bankAccounts,
+        );
+        final safeCode = inv.orderCode
+            .replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '-')
+            .replaceAll(RegExp(r'^-+|-+$'), '');
+        if (!mounted) return;
+        await PdfSaver.save(
+          context,
+          bytes,
+          'Invoice-${safeCode.isEmpty ? 'Pembayaran' : safeCode}.pdf',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal membuat dokumen PDF: $e'),
+            backgroundColor: AppColors.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDownloading = false);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final appState = Provider.of<AppState>(context, listen: false);
-    final isDark = appState.isDarkMode;
+    final company = context.watch<AppState>().company;
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
+      backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: Container(
         width: double.infinity,
@@ -35,23 +479,29 @@ class PdfPreviewModal extends StatelessWidget {
             // Modal Header
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : AppColors.primary,
-                borderRadius: const BorderRadius.only(
+              decoration: const BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(20),
                   topRight: Radius.circular(20),
                 ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.picture_as_pdf_rounded, color: Colors.white, size: 22),
+                  const Icon(
+                    Icons.picture_as_pdf_rounded,
+                    color: Colors.white,
+                    size: 22,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          title,
+                          _displayHeaderTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.outfit(
                             color: Colors.white,
                             fontSize: 15,
@@ -59,7 +509,7 @@ class PdfPreviewModal extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          subtitle,
+                          widget.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.plusJakartaSans(
@@ -71,111 +521,62 @@ class PdfPreviewModal extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
             ),
 
+            if (_isLoadingInvoice)
+              const LinearProgressIndicator(
+                minHeight: 2,
+                color: AppColors.primary,
+                backgroundColor: Color(0xFFE2E8F0),
+              ),
+
             // Document Canvas (A4 Paper Simulation)
             Expanded(
               child: Container(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                color: const Color(0xFFF1F5F9),
                 padding: const EdgeInsets.all(14),
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
                   child: Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: isDark ? AppColors.darkCardBg : Colors.white,
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
-                      ),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
+                          color: Colors.black.withValues(alpha: 0.06),
                           blurRadius: 8,
                           offset: const Offset(0, 3),
-                        )
+                        ),
                       ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // PDF Header Bar (Hanya untuk Faktur / Quotation; Manual Book langsung mulai dari Panduan Operasional)
-                        if (pdfType != 'MANUAL_BOOK') ...[
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      "PT MANUFACTUR DYNAMIC INDONESIA",
-                                      style: GoogleFonts.outfit(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: isDark ? Colors.white : AppColors.primary,
-                                        letterSpacing: 0.4,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      "Fabrikasi Mesin Industri Pengolahan Kopi & Kakao",
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 9.5,
-                                        color: isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B),
-                                      ),
-                                    ),
-                                    Text(
-                                      "Hotline Teknis: +62 812-3456-7890 • www.manufacturdynamic.com",
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 8.5,
-                                        color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: AppColors.secondary.withValues(alpha: isDark ? 0.25 : 0.15),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(
-                                    color: AppColors.secondary.withValues(alpha: 0.4),
-                                  ),
-                                ),
-                                child: Text(
-                                  pdfType,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.secondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          Divider(
+                        if (!_isManualBook) ...[
+                          _buildCompanyHeader(company),
+                          const Divider(
                             height: 22,
                             thickness: 1,
-                            color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                            color: Color(0xFFE2E8F0),
                           ),
                         ],
-
-                        if (pdfType == 'INVOICE' || pdfType == 'FAKTUR_PAJAK') ...[
-                          _buildInvoiceContent(isDark),
-                        ] else if (pdfType == 'MANUAL_BOOK') ...[
-                          _buildManualBookContent(isDark),
-                        ] else ...[
-                          _buildQuotationContent(isDark),
-                        ],
+                        if (_isInvoice)
+                          _buildInvoiceContent(company)
+                        else if (_isManualBook)
+                          _buildManualBookContent()
+                        else
+                          _buildQuotationContent(),
                       ],
                     ),
                   ),
@@ -183,75 +584,54 @@ class PdfPreviewModal extends StatelessWidget {
               ),
             ),
 
-            // Footer Action Bar
+            // Footer Action Bar (Hanya tombol Unduh PDF)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurface : Colors.white,
-                borderRadius: const BorderRadius.only(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.only(
                   bottomLeft: Radius.circular(20),
                   bottomRight: Radius.circular(20),
                 ),
-                border: Border(
-                  top: BorderSide(
-                    color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _isDownloading
+                      ? null
+                      : () => _handleDownloadPdf(company),
+                  icon: _isDownloading
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.download_rounded, size: 18),
+                  label: Text(
+                    _isDownloading ? 'Menyiapkan PDF...' : 'Unduh PDF',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: AppColors.primary.withValues(
+                      alpha: 0.6,
+                    ),
+                    disabledForegroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    elevation: 0,
                   ),
                 ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text("Mengirim $title ke antrean cetak..."),
-                            backgroundColor: AppColors.primary,
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.print_rounded, size: 16),
-                      label: const Text("Cetak"),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: isDark ? Colors.white : AppColors.primary,
-                        side: BorderSide(
-                          color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text("Berhasil mengunduh dokumen: $subtitle"),
-                            backgroundColor: AppColors.success,
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.download_rounded, size: 16),
-                      label: const Text("Unduh PDF"),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.secondary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        elevation: 0,
-                      ),
-                    ),
-                  ),
-                ],
               ),
             ),
           ],
@@ -260,237 +640,534 @@ class PdfPreviewModal extends StatelessWidget {
     );
   }
 
-  // ================= INVOICE CONTENT =================
-  Widget _buildInvoiceContent(bool isDark) {
-    final poNumber = data?['poNumber'] ?? 'PO-2026-089';
-    final company = data?['company'] ?? 'PT Kopi Nusantara Jaya';
-    final total = data?['total'] ?? 'Rp 290.000.000';
-    final dp = data?['dp'] ?? 'Rp 145.000.000';
-    final pelunasan = data?['pelunasan'] ?? 'Rp 145.000.000';
+  Widget _buildCompanyHeader(CompanyInfo company) {
+    final contactParts = <String>[
+      if (company.contactNumber.trim().isNotEmpty)
+        'Telp/WA: ${company.contactNumber.trim()}',
+      if (company.email.trim().isNotEmpty) company.email.trim(),
+    ];
 
-    return Column(
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "DITERBITKAN UNTUK:",
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? AppColors.darkTextSecondary : Colors.grey,
-                  ),
-                ),
-                Text(
-                  company,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    color: isDark ? Colors.white : AppColors.textPrimary,
-                  ),
-                ),
-                Text(
-                  "NPWP: 01.234.567.8-012.000",
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isDark ? AppColors.darkTextSecondary : Colors.grey,
-                  ),
-                ),
-              ],
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  "NO: INV/$poNumber",
-                  style: GoogleFonts.plusJakartaSans(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                    color: isDark ? Colors.white : AppColors.textPrimary,
-                  ),
-                ),
-                Text(
-                  "Tanggal: 06 Okt 2026",
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isDark ? AppColors.darkTextSecondary : Colors.grey,
-                  ),
-                ),
-              ],
-            )
-          ],
-        ),
-        const SizedBox(height: 16),
-        Table(
-          border: TableBorder.all(
-            color: isDark ? Colors.white12 : Colors.grey.shade300,
-          ),
-          columnWidths: const {
-            0: FlexColumnWidth(3),
-            1: FlexColumnWidth(1),
-            2: FlexColumnWidth(2),
-          },
-          children: [
-            TableRow(
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF131A26) : Colors.grey.shade100,
-              ),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(
-                    "Item Mesin",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11,
-                      color: isDark ? Colors.white : Colors.black,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(
-                    "Qty",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11,
-                      color: isDark ? Colors.white : Colors.black,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(
-                    "Total Harga",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 11,
-                      color: isDark ? Colors.white : Colors.black,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            TableRow(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(
-                    data?['productName'] ?? "Mesin Fabrikasi PT MDI",
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isDark ? Colors.white70 : Colors.black87,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(
-                    "1",
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isDark ? Colors.white70 : Colors.black87,
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Text(
-                    total,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isDark ? Colors.white70 : Colors.black87,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Align(
-          alignment: Alignment.centerRight,
+        Expanded(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                "Pembayaran DP 50%: $dp (LUNAS)",
-                style: const TextStyle(
-                  color: AppColors.success,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 11,
-                ),
-              ),
-              Text(
-                "Sisa Pelunasan 50%: $pelunasan",
-                style: const TextStyle(
-                  color: AppColors.warning,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 11,
-                ),
-              ),
-              Divider(color: isDark ? Colors.white12 : Colors.grey.shade300),
-              Text(
-                "TOTAL TAGIHAN: $total",
+                company.name.toUpperCase(),
                 style: GoogleFonts.outfit(
-                  fontSize: 15,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? const Color(0xFF60A5FA) : AppColors.primary,
+                  color: AppColors.primary,
+                  letterSpacing: 0.3,
                 ),
               ),
+              if (company.fullAddress.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  company.fullAddress,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 9.5,
+                    color: const Color(0xFF64748B),
+                  ),
+                ),
+              ],
+              if (contactParts.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  contactParts.join(' • '),
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 8.5,
+                    color: const Color(0xFF94A3B8),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(width: 8),
         Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF131A26) : Colors.grey.shade50,
-            borderRadius: BorderRadius.circular(6),
+            color: AppColors.secondary.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(
-              color: isDark ? Colors.white10 : Colors.grey.shade200,
+              color: AppColors.secondary.withValues(alpha: 0.35),
             ),
           ),
-          child: Row(
-            children: [
-              const Icon(Icons.verified_user_rounded, color: Colors.green, size: 16),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  "Dokumen Pre-Order Sah. Termin pelunasan diselesaikan setelah uji fungsi pabrik.",
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: isDark ? AppColors.darkTextSecondary : Colors.grey,
-                  ),
-                ),
-              ),
-            ],
+          child: Text(
+            _badgeLabel,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: AppColors.secondary,
+            ),
           ),
-        )
+        ),
       ],
     );
   }
 
-  // ================= CLEAN, STRAIGHTFORWARD MANUAL BOOK (TANPA BER-BAB-BAB, THEMED) =================
-  Widget _buildManualBookContent(bool isDark) {
-    final machineName = data?['productName'] ?? subtitle;
-    final capacity = data?['capacity'] ?? '-';
-    final power = data?['power'] ?? '-';
+  // ================= INVOICE PEMBAYARAN CONTENT =================
+  Widget _buildInvoiceContent(CompanyInfo company) {
+    final inv = _resolveInvoiceData(company);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Title & Machine Spec Header
+        // Metadata Invoice (responsif, bebas overflow)
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'INVOICE PEMBAYARAN',
+                style: GoogleFonts.outfit(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              _buildMetaLine('No. Invoice', inv.invoiceNumber),
+              const SizedBox(height: 3),
+              _buildMetaLine('No. Pesanan', inv.orderCode),
+              const SizedBox(height: 3),
+              _buildMetaLine('Tanggal', inv.date),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 12),
+
+        // Info Customer
         Text(
-          "PANDUAN OPERASIONAL & PERAWATAN MESIN",
+          'DITERBITKAN UNTUK:',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 9.5,
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF64748B),
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          inv.customerCompany,
+          style: GoogleFonts.plusJakartaSans(
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        if (inv.customerName != null && inv.customerName!.isNotEmpty)
+          Text(
+            'UP: ${inv.customerName}',
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 10.5,
+              color: const Color(0xFF475569),
+            ),
+          ),
+        if (inv.customerAddress != null && inv.customerAddress!.isNotEmpty)
+          Text(
+            inv.customerAddress!,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 10,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+
+        const SizedBox(height: 14),
+
+        // Tabel Item Mesin
+        Table(
+          border: TableBorder.all(color: Colors.grey.shade300),
+          columnWidths: const {
+            0: FlexColumnWidth(3),
+            1: FlexColumnWidth(0.9),
+            2: FlexColumnWidth(2.1),
+          },
+          children: [
+            TableRow(
+              decoration: BoxDecoration(color: Colors.grey.shade100),
+              children: const [
+                Padding(
+                  padding: EdgeInsets.all(8.0),
+                  child: Text(
+                    'Item Mesin',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                      color: Colors.black,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.all(8.0),
+                  child: Text(
+                    'Qty',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                      color: Colors.black,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.all(8.0),
+                  child: Text(
+                    'Total Harga',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                      color: Colors.black,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            for (final item in inv.items)
+              TableRow(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Text(
+                      item.name,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Text(
+                      '${item.quantity}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: Text(
+                      item.subtotalText,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+
+        const SizedBox(height: 14),
+
+        // Rincian Pembayaran & Rekening Tujuan
+        Text(
+          'RINCIAN PEMBAYARAN & REKENING TUJUAN',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.4,
+            color: const Color(0xFF334155),
+          ),
+        ),
+        const SizedBox(height: 8),
+
+        for (final p in inv.payments) _buildPaymentCard(p),
+
+        const SizedBox(height: 8),
+        Divider(color: Colors.grey.shade300),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'TOTAL TAGIHAN',
+              style: GoogleFonts.outfit(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            Flexible(
+              child: Text(
+                inv.totalText,
+                textAlign: TextAlign.right,
+                style: GoogleFonts.outfit(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade50,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.verified_user_rounded,
+                color: AppColors.success,
+                size: 16,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Bukti pembayaran sah dari ${company.name}. Simpan dokumen ini sebagai arsip transaksi Anda.',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMetaLine(String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 78,
+          child: Text(
+            label,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 10.5,
+              color: const Color(0xFF64748B),
+            ),
+          ),
+        ),
+        const Text(
+          ': ',
+          style: TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 10.5,
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPaymentCard(InvoicePaymentEntry p) {
+    final accentColor = p.isPaid ? AppColors.success : AppColors.warning;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  p.label,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                p.amountText,
+                style: GoogleFonts.outfit(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: accentColor,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  p.statusLabel,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                    color: accentColor,
+                  ),
+                ),
+              ),
+              if (p.paidAt != null && p.paidAt!.trim().isNotEmpty)
+                Text(
+                  'Tgl Bayar: ${p.paidAt}',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 9.5,
+                    color: const Color(0xFF64748B),
+                  ),
+                ),
+            ],
+          ),
+          if (p.bankName != null && p.bankName!.isNotEmpty ||
+              p.accountNumber != null && p.accountNumber!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            InkWell(
+              onTap:
+                  (p.accountNumber != null &&
+                      p.accountNumber!.trim().isNotEmpty)
+                  ? () async {
+                      final raw = p.accountNumber!.replaceAll(
+                        RegExp(r'[^0-9]'),
+                        '',
+                      );
+                      final text = raw.isNotEmpty
+                          ? raw
+                          : p.accountNumber!.trim();
+                      await Clipboard.setData(ClipboardData(text: text));
+                      HapticFeedback.lightImpact();
+                      if (!mounted) return;
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'No. rekening ${p.bankName ?? ''} ($text) disalin',
+                          ),
+                          backgroundColor: AppColors.success,
+                          behavior: SnackBarBehavior.floating,
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    }
+                  : null,
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Rekening Tujuan:',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 9,
+                              color: const Color(0xFF64748B),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            [
+                              if (p.bankName != null && p.bankName!.isNotEmpty)
+                                p.bankName!,
+                              if (p.accountNumber != null &&
+                                  p.accountNumber!.isNotEmpty)
+                                p.accountNumber!,
+                            ].join(' • '),
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          if (p.accountHolder != null &&
+                              p.accountHolder!.isNotEmpty)
+                            Text(
+                              'a.n. ${p.accountHolder}',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 9.5,
+                                color: const Color(0xFF475569),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (p.accountNumber != null &&
+                        p.accountNumber!.trim().isNotEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(left: 6),
+                        child: Icon(
+                          Icons.copy_rounded,
+                          size: 14,
+                          color: Color(0xFF64748B),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ================= MANUAL BOOK CONTENT =================
+  Widget _buildManualBookContent() {
+    final machineName = (widget.data?['productName'] ?? widget.subtitle)
+        .toString();
+    final capacity = (widget.data?['capacity'] ?? '-').toString();
+    final power = (widget.data?['power'] ?? '-').toString();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'PANDUAN OPERASIONAL & PERAWATAN MESIN',
           style: GoogleFonts.outfit(
             fontSize: 13.5,
             fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+            color: const Color(0xFF0F172A),
           ),
         ),
         const SizedBox(height: 4),
@@ -499,21 +1176,18 @@ class PdfPreviewModal extends StatelessWidget {
           style: GoogleFonts.plusJakartaSans(
             fontSize: 12.5,
             fontWeight: FontWeight.bold,
-            color: isDark ? const Color(0xFF93C5FD) : AppColors.primary,
+            color: AppColors.primary,
           ),
         ),
-
         const SizedBox(height: 12),
 
         // Parameter Ringkas
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF141C28) : const Color(0xFFF8FAFC),
+            color: const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
-            ),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           child: Row(
             children: [
@@ -522,10 +1196,10 @@ class PdfPreviewModal extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Kapasitas Kerja",
+                      'Kapasitas Kerja',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 9.5,
-                        color: isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B),
+                        color: const Color(0xFF64748B),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -534,27 +1208,23 @@ class PdfPreviewModal extends StatelessWidget {
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        color: const Color(0xFF0F172A),
                       ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                width: 1,
-                height: 26,
-                color: isDark ? Colors.white12 : const Color(0xFFCBD5E1),
-              ),
+              Container(width: 1, height: 26, color: const Color(0xFFCBD5E1)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Kebutuhan Daya",
+                      'Kebutuhan Daya',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 9.5,
-                        color: isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B),
+                        color: const Color(0xFF64748B),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -563,7 +1233,7 @@ class PdfPreviewModal extends StatelessWidget {
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        color: const Color(0xFF0F172A),
                       ),
                     ),
                   ],
@@ -575,69 +1245,45 @@ class PdfPreviewModal extends StatelessWidget {
 
         const SizedBox(height: 14),
 
-        // Poin Panduan Ringkas (Sederhana, Bersih, Tanpa Bab-bab)
         Text(
-          "PANDUAN STANDAR PENGOPERASIAN (SOP):",
+          'PANDUAN STANDAR PENGOPERASIAN (SOP):',
           style: GoogleFonts.plusJakartaSans(
             fontSize: 10.5,
             fontWeight: FontWeight.bold,
             letterSpacing: 0.4,
-            color: isDark ? Colors.white70 : const Color(0xFF334155),
+            color: const Color(0xFF334155),
           ),
         ),
         const SizedBox(height: 8),
 
-        _buildGuidePoint(
-          "1. Pemasangan & Listrik",
-          "Pastikan grounding terpasang baik dan tegangan listrik stabil sesuai spesifikasi daya sebelum menghidupkan mesin.",
-          isDark,
-        ),
-        _buildGuidePoint(
-          "2. Uji Operasional Mesin",
-          "Jalankan mesin tanpa beban (dry run) selama 3 menit untuk memeriksa putaran motor dan sensor suhu.",
-          isDark,
-        ),
-        _buildGuidePoint(
-          "3. SOP Pengoperasian Harian",
-          "Masukkan bahan baku secara bertahap sesuai kapasitas batch agar motor tidak kelebihan beban (overload).",
-          isDark,
-        ),
-        _buildGuidePoint(
-          "4. Perawatan & Pelumasan",
-          "Bersihkan sisa residu pasca-produksi dan lakukan pelumasan bearing berkala menggunakan grease food-grade.",
-          isDark,
-        ),
-        _buildGuidePoint(
-          "5. Tombol Emergency Stop",
-          "Gunakan tombol darurat bila terjadi lonjakan arus atau hambatan mekanis mendadak.",
-          isDark,
-        ),
+        for (final step in ManualBookPdfBuilder.sopSteps)
+          _buildGuidePoint(step['title']!, step['desc']!),
 
         const SizedBox(height: 14),
 
-        // Note Garansi & Sertifikasi
+        // Note Garansi Resmi (tanpa kata Pre-Order / PO)
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: isDark
-                ? const Color(0xFF064E3B).withValues(alpha: 0.35)
-                : const Color(0xFFECFDF5),
+            color: const Color(0xFFECFDF5),
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: isDark ? const Color(0xFF059669) : const Color(0xFFA7F3D0),
-            ),
+            border: Border.all(color: const Color(0xFFA7F3D0)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.verified_rounded, color: Color(0xFF059669), size: 16),
+              const Icon(
+                Icons.verified_rounded,
+                color: Color(0xFF059669),
+                size: 16,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  "Dokumen panduan resmi PT MDI. Dilampirkan bersama unit Pre-Order (PO) & Kartu Garansi 2 Tahun.",
+                  ManualBookPdfBuilder.footerNote,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF34D399) : const Color(0xFF065F46),
+                    color: const Color(0xFF065F46),
                   ),
                 ),
               ),
@@ -648,28 +1294,32 @@ class PdfPreviewModal extends StatelessWidget {
     );
   }
 
-  Widget _buildGuidePoint(String title, String desc, bool isDark) {
+  Widget _buildGuidePoint(String title, String desc) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 7.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check_circle_rounded, size: 14, color: AppColors.secondary),
+          const Icon(
+            Icons.check_circle_rounded,
+            size: 14,
+            color: AppColors.secondary,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: RichText(
               text: TextSpan(
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 10.5,
-                  color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+                  color: const Color(0xFF334155),
                   height: 1.35,
                 ),
                 children: [
                   TextSpan(
-                    text: "$title: ",
-                    style: TextStyle(
+                    text: '$title: ',
+                    style: const TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: Color(0xFF0F172A),
                     ),
                   ),
                   TextSpan(text: desc),
@@ -683,37 +1333,34 @@ class PdfPreviewModal extends StatelessWidget {
   }
 
   // ================= QUOTATION CONTENT =================
-  Widget _buildQuotationContent(bool isDark) {
+  Widget _buildQuotationContent() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          "SURAT PENAWARAN HARGA (QUOTATION)",
+          'SURAT PENAWARAN HARGA (QUOTATION)',
           style: GoogleFonts.outfit(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+            color: const Color(0xFF0F172A),
           ),
         ),
         const SizedBox(height: 12),
-        Text(
-          "Spesifikasi Custom Machine:",
+        const Text(
+          'Spesifikasi Custom Machine:',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : Colors.black,
+            color: Colors.black,
           ),
         ),
-        Text(
-          "- Custom Dual Boiler Brass Accent\n- Logo Engraving Laser\n- Garansi Pabrik 2 Tahun\n- Sistem Produksi Pre-Order (PO)",
-          style: TextStyle(
-            fontSize: 11,
-            color: isDark ? AppColors.darkTextSecondary : Colors.black87,
-          ),
+        const Text(
+          '- Custom Dual Boiler Brass Accent\n- Logo Engraving Laser\n- Garansi Pabrik 2 Tahun',
+          style: TextStyle(fontSize: 11, color: Colors.black87),
         ),
         const SizedBox(height: 16),
         Text(
-          "Harga Penawaran: ${data?['price'] ?? 'Rp 115.000.000'}",
+          'Harga Penawaran: ${widget.data?['price'] ?? widget.data?['total'] ?? 'Rp 115.000.000'}',
           style: GoogleFonts.outfit(
             fontSize: 16,
             fontWeight: FontWeight.bold,
@@ -723,4 +1370,38 @@ class PdfPreviewModal extends StatelessWidget {
       ],
     );
   }
+}
+
+class _ResolvedInvoice {
+  final String invoiceNumber;
+  final String orderCode;
+  final String date;
+  final String customerCompany;
+  final String? customerName;
+  final String? customerAddress;
+  final List<InvoiceItemEntry> items;
+  final String totalText;
+  final String dpText;
+  final String pelunasanText;
+  final bool isDpPaid;
+  final bool isFullyPaid;
+  final List<InvoicePaymentEntry> payments;
+  final List<BankAccountInfo> bankAccounts;
+
+  const _ResolvedInvoice({
+    required this.invoiceNumber,
+    required this.orderCode,
+    required this.date,
+    required this.customerCompany,
+    required this.customerName,
+    required this.customerAddress,
+    required this.items,
+    required this.totalText,
+    required this.dpText,
+    required this.pelunasanText,
+    required this.isDpPaid,
+    required this.isFullyPaid,
+    required this.payments,
+    required this.bankAccounts,
+  });
 }

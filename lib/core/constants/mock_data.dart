@@ -39,7 +39,7 @@ class MockData {
           videoReviewTitle: 'Tutorial Kalibrasi Sample Kopi MicroRoast 100g',
           videoReviewDuration: '06:45',
           isCustomizable: false,
-          stockStatus: 'Pre-Order 30 Hari',
+          stockStatus: '',
         ),
         ProductModel(
           id: '15',
@@ -71,7 +71,7 @@ class MockData {
           videoReviewTitle: 'Demo Roasting 1kg Batch Profil Specialty Kopi',
           videoReviewDuration: '12:40',
           isCustomizable: true,
-          stockStatus: 'Pre-Order 30 Hari',
+          stockStatus: '',
         ),
         ProductModel(
           id: 'PROD-ROAST-08',
@@ -197,7 +197,7 @@ class MockData {
           videoReviewTitle: 'Uji Kupas Buah Kopi Basah dengan Pulper Single Roll',
           videoReviewDuration: '07:30',
           isCustomizable: false,
-          stockStatus: 'Pre-Order 30 Hari',
+          stockStatus: '',
         ),
         ProductModel(
           id: 'PROD-HKP-05',
@@ -229,7 +229,7 @@ class MockData {
           videoReviewTitle: 'Proses Kupas Kulit Tanduk Kopi Kering dengan Huller UMKM',
           videoReviewDuration: '09:15',
           isCustomizable: false,
-          stockStatus: 'Pre-Order 30 Hari',
+          stockStatus: '',
         ),
         ProductModel(
           id: 'PROD-HKP-16',
@@ -261,7 +261,7 @@ class MockData {
           videoReviewTitle: 'Kalibrasi Presisi Suhu & Pressure Profiling Espresso 3-Group',
           videoReviewDuration: '16:45',
           isCustomizable: true,
-          stockStatus: 'Pre-Order 30 Hari',
+          stockStatus: '',
         ),
 
         // =========================================================================
@@ -297,7 +297,7 @@ class MockData {
           videoReviewTitle: 'Efisiensi Pemecahan Buah Kakao dengan Pod Breaker',
           videoReviewDuration: '08:50',
           isCustomizable: false,
-          stockStatus: 'Pre-Order 30 Hari',
+          stockStatus: '',
         ),
         ProductModel(
           id: 'PROD-KKO-04',
@@ -499,7 +499,6 @@ class MockData {
           electricalSpecs: '380V 3-Phase 9000 Watt',
           customFeatures: 'Panel Kayu Jati Brass Accents, Dual Steam Wand Auto-Foaming, Display Touchscreen per Group.',
           budgetRange: 'Rp 250.000.000 - Rp 350.000.000',
-          targetDeliveryDate: '15 Nov 2026',
           requestDate: '01 Okt 2026',
           status: CustomOrderStatus.dalamReview,
           imageUrl: 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=800&auto=format&fit=crop&q=80',
@@ -516,7 +515,6 @@ class MockData {
           electricalSpecs: '220V Gas LPG Dual Burner',
           customFeatures: 'Drum Cast Iron 10mm, Airflow Speed Inverter, Custom Color Rose Gold.',
           budgetRange: 'Rp 400.000.000 - Rp 500.000.000',
-          targetDeliveryDate: '01 Des 2026',
           requestDate: '03 Okt 2026',
           status: CustomOrderStatus.quotationTerkirim,
           quotationPrice: 'Rp 445.000.000',

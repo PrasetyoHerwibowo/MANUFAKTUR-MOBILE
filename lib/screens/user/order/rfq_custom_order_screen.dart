@@ -1,32 +1,84 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+
 import '../../../providers/app_state.dart';
 import '../../../core/models/product_model.dart';
 import '../../../core/theme/app_colors.dart';
-import '../info/contact_whatsapp_screen.dart';
+import '../../../core/utils/whatsapp_launcher.dart';
+import '../../../widgets/address_selector.dart';
 
 class RfqCustomOrderScreen extends StatefulWidget {
-  final ProductModel baseProduct;
+  final ProductModel? baseProduct;
 
-  const RfqCustomOrderScreen({super.key, required this.baseProduct});
+  const RfqCustomOrderScreen({super.key, this.baseProduct});
 
   @override
   State<RfqCustomOrderScreen> createState() => _RfqCustomOrderScreenState();
 }
 
 class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
-  late final TextEditingController _customFeaturesController;
+  static const String _customMachineOption = '__custom_machine__';
+  static const List<String> _powerOptions = [
+    'Listrik 1 Phase',
+    'Listrik 3 Phase',
+    'Engine Diesel/Gas',
+  ];
+
+  late final TextEditingController _customMachineNameController;
+  late final TextEditingController _capacityController;
+  late final TextEditingController _dimensionController;
+  late final TextEditingController _notesController;
   late final TextEditingController _picNameController;
   late final TextEditingController _picPhoneController;
   late final TextEditingController _picAddressController;
+
+  String _selectedMachineKey = _customMachineOption;
+  int _quantity = 1;
+  String _selectedPowerSource = _powerOptions.first;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
     final appState = Provider.of<AppState>(context, listen: false);
+    final base = widget.baseProduct;
 
-    _customFeaturesController = TextEditingController();
+    if (base != null) {
+      final match = appState.products.where((p) => p.id == base.id);
+      if (match.isNotEmpty) {
+        _selectedMachineKey = base.id;
+      } else {
+        _selectedMachineKey = _customMachineOption;
+      }
+      final powerLower = base.specifications.sumberListrik.toLowerCase();
+      if (powerLower.contains('3-phase') ||
+          powerLower.contains('3 phase') ||
+          powerLower.contains('380')) {
+        _selectedPowerSource = 'Listrik 3 Phase';
+      } else if (powerLower.contains('diesel') ||
+          powerLower.contains('bensin') ||
+          powerLower.contains('gas')) {
+        _selectedPowerSource = 'Engine Diesel/Gas';
+      } else {
+        _selectedPowerSource = 'Listrik 1 Phase';
+      }
+    } else if (appState.products.isNotEmpty) {
+      _selectedMachineKey = appState.products.first.id;
+    }
+
+    _customMachineNameController = TextEditingController(
+      text: (_selectedMachineKey == _customMachineOption && base != null)
+          ? base.name
+          : '',
+    );
+    _capacityController = TextEditingController(
+      text: base?.specifications.kapasitas ?? '',
+    );
+    _dimensionController = TextEditingController(
+      text: base?.specifications.dimensi ?? '',
+    );
+    _notesController = TextEditingController();
     _picNameController = TextEditingController(
       text: appState.userName.isNotEmpty ? appState.userName : '',
     );
@@ -38,34 +90,136 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
 
   @override
   void dispose() {
-    _customFeaturesController.dispose();
+    _customMachineNameController.dispose();
+    _capacityController.dispose();
+    _dimensionController.dispose();
+    _notesController.dispose();
     _picNameController.dispose();
     _picPhoneController.dispose();
     _picAddressController.dispose();
     super.dispose();
   }
 
-  String _formatRupiah(double amount) {
-    return 'Rp ${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFFDC2626),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        content: Text(
+          message,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleSubmit(AppState appState) async {
+    if (_isSubmitting) return;
+
+    ProductModel? selectedProduct;
+    if (_selectedMachineKey != _customMachineOption) {
+      for (final p in appState.products) {
+        if (p.id == _selectedMachineKey) {
+          selectedProduct = p;
+          break;
+        }
+      }
+    }
+
+    final machineName = _selectedMachineKey == _customMachineOption
+        ? _customMachineNameController.text.trim()
+        : (selectedProduct?.name ?? widget.baseProduct?.name ?? '');
+    final capacity = _capacityController.text.trim();
+    final dimension = _dimensionController.text.trim();
+    final notes = _notesController.text.trim();
+    final picName = _picNameController.text.trim();
+    final picPhone = _picPhoneController.text.trim();
+    final address = _picAddressController.text.trim();
+
+    if (machineName.isEmpty) {
+      _showError(
+        'Mohon pilih jenis mesin dasar atau tuliskan nama mesin custom.',
+      );
+      return;
+    }
+    if (capacity.isEmpty) {
+      _showError('Mohon isi kapasitas produksi yang diinginkan.');
+      return;
+    }
+    if (picName.isEmpty || picPhone.isEmpty || address.isEmpty) {
+      _showError(
+        'Mohon lengkapi Nama PIC, Nomor WhatsApp, dan Alamat Pengiriman / Workshop.',
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final int? machineIdInt = selectedProduct != null
+          ? int.tryParse(selectedProduct.id)
+          : null;
+
+      final ok = await appState.submitRFQ(
+        machineId: machineIdInt,
+        machineName: machineName,
+        desiredCapacity: capacity,
+        desiredDimension: dimension,
+        powerSource: _selectedPowerSource,
+        quantity: _quantity,
+        deliveryAddress: address,
+        notes: notes,
+        contactName: picName,
+        phone: picPhone,
+      );
+
+      if (!mounted) return;
+      if (!ok) {
+        _showError(
+          appState.lastCustomOrderError ??
+              'Gagal mengirim pengajuan custom order.',
+        );
+        return;
+      }
+
+      final ticketNo = appState.customOrders.isNotEmpty
+          ? appState.customOrders.first.rfqNumber
+          : 'RFQ';
+      _showSuccessRfqDialog(context, machineName, ticketNo, picName);
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
-    final p = widget.baseProduct;
+    final products = appState.products;
 
-    final cardBg = isDark ? AppColors.darkSurface : Colors.white;
-    final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
-    final textColor = isDark ? Colors.white : AppColors.textPrimary;
-    final subtextColor = isDark ? AppColors.darkTextSecondary : AppColors.textMuted;
-    final inputFill = isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5);
-    final brandColor = isDark ? Colors.white : AppColors.primary;
+    // Pastikan dropdown value selalu valid terhadap items
+    final validKeys = <String>{
+      ...products.map((p) => p.id),
+      _customMachineOption,
+    };
+    final effectiveMachineKey = validKeys.contains(_selectedMachineKey)
+        ? _selectedMachineKey
+        : _customMachineOption;
+
+    const cardBg = Colors.white;
+    const borderColor = AppColors.border;
+    const textColor = AppColors.textPrimary;
+    const subtextColor = AppColors.textMuted;
+    const inputFill = Color(0xFFF4F4F5);
+    const brandColor = AppColors.primary;
 
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: Scaffold(
-        backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+        backgroundColor: AppColors.background,
         appBar: AppBar(
           backgroundColor: cardBg,
           elevation: 0,
@@ -74,7 +228,7 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
-            "Kustomisasi Mesin",
+            "Pengajuan Custom Order",
             style: GoogleFonts.plusJakartaSans(
               fontSize: 16.5,
               fontWeight: FontWeight.w800,
@@ -92,16 +246,16 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Header Banner Ringkas (Industrial Zinc Monokrom)
+              // 1. Header Banner Ringkas
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF18181B) : const Color(0xFF09090B),
+                  color: const Color(0xFF09090B),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+                  border: Border.all(color: Colors.black12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
+                      color: Colors.black.withValues(alpha: 0.08),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),
@@ -112,10 +266,14 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.1),
+                        color: Colors.white.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.precision_manufacturing_rounded, color: Colors.white, size: 22),
+                      child: const Icon(
+                        Icons.precision_manufacturing_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -123,7 +281,7 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "Spesifikasi Kustom Pabrik",
+                            "Pabrikasi Mesin Sesuai Kebutuhan",
                             style: GoogleFonts.plusJakartaSans(
                               color: Colors.white,
                               fontSize: 14,
@@ -133,7 +291,7 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            "Pabrikasi fleksibel sesuai denah workshop, kapasitas produksi, & kebutuhan lini Anda.",
+                            "Kirimkan spesifikasi kapasitas, dimensi, dan sumber daya yang Anda butuhkan.",
                             style: GoogleFonts.inter(
                               color: Colors.white70,
                               fontSize: 11,
@@ -147,188 +305,415 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                 ),
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
 
-              // 2. KARTU MESIN ACUAN DASAR
+              // 2. INFO BANNER PENETAPAN HARGA OLEH ADMIN
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEEF2FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFC7D2FE)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.info_outline_rounded,
+                      color: Color(0xFF4338CA),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        "Harga penawaran akan dihitung dan ditetapkan oleh Tim Admin Pabrik berdasarkan spesifikasi yang Anda kirimkan.",
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF312E81),
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // 3. SPESIFIKASI MESIN CUSTOM
+              _buildSectionLabel("Spesifikasi Mesin Custom", textColor),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: cardBg,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: borderColor, width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  border: Border.all(color: borderColor),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            p.imageUrl,
-                            width: 68,
-                            height: 68,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Container(
-                              width: 68,
-                              height: 68,
-                              color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
-                              child: Icon(Icons.precision_manufacturing, color: subtextColor, size: 26),
+                    // Jenis / Mesin Dasar
+                    Text(
+                      "Jenis / Mesin Dasar *",
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    DropdownButtonFormField<String>(
+                      initialValue: effectiveMachineKey,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                        filled: true,
+                        fillColor: inputFill,
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: borderColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: brandColor),
+                        ),
+                      ),
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        color: textColor,
+                      ),
+                      items: [
+                        ...products.map(
+                          (p) => DropdownMenuItem<String>(
+                            value: p.id,
+                            child: Text(
+                              p.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        DropdownMenuItem<String>(
+                          value: _customMachineOption,
+                          child: Text(
+                            "Custom Mesin Lainnya (Tulis Manual)",
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF4338CA),
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: _isSubmitting
+                          ? null
+                          : (val) {
+                              if (val == null) return;
+                              setState(() {
+                                _selectedMachineKey = val;
+                              });
+                            },
+                    ),
+
+                    if (effectiveMachineKey == _customMachineOption) ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _customMachineNameController,
+                        enabled: !_isSubmitting,
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          color: textColor,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: "Tuliskan jenis / nama mesin custom yang diinginkan...",
+                          hintStyle: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: subtextColor,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 11,
+                          ),
+                          filled: true,
+                          fillColor: inputFill,
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: borderColor),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: brandColor),
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: 14),
+
+                    // Jumlah Unit (Stepper)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "Jumlah Unit",
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: textColor,
+                              ),
+                            ),
+                            Text(
+                              "Kuantitas mesin yang akan diproduksi",
+                              style: GoogleFonts.inter(
+                                fontSize: 10.5,
+                                color: subtextColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: inputFill,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                                    decoration: BoxDecoration(
-                                      color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(color: borderColor, width: 0.8),
-                                    ),
-                                    child: Text(
-                                      p.commodity == 'Kakao' ? 'MD-COCOA' : 'MD-COFFEE',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 8.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.4,
-                                        color: isDark ? Colors.white : AppColors.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                                    decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(color: borderColor, width: 0.8),
-                                    ),
-                                    child: Text(
-                                      p.stockStatus,
-                                      style: GoogleFonts.inter(
-                                        fontSize: 8.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                p.name,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  color: textColor,
-                                  letterSpacing: -0.2,
-                                  height: 1.25,
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(
+                                  Icons.remove_rounded,
+                                  size: 18,
                                 ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                                onPressed: (_isSubmitting || _quantity <= 1)
+                                    ? null
+                                    : () => setState(() => _quantity--),
                               ),
-                              if (p.modelCodeDisplay.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  "KODE MODEL: ${p.modelCodeDisplay}",
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                child: Text(
+                                  "$_quantity Unit",
                                   style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 9.5,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.8,
-                                    color: AppColors.textMuted,
+                                    color: textColor,
                                   ),
                                 ),
-                              ],
-                              const SizedBox(height: 4),
-                              Text(
-                                "Harga Basis: ${_formatRupiah(p.price)}",
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: textColor,
-                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                onPressed: _isSubmitting
+                                    ? null
+                                    : () => setState(() => _quantity++),
                               ),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    Divider(color: borderColor, height: 1),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        const Icon(Icons.check_circle_outline_rounded, size: 14, color: Color(0xFF10B981)),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            "Acuan Dasar: ${p.specifications.kapasitas} • ${p.specifications.sumberListrik}",
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              color: subtextColor,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
 
-              const SizedBox(height: 14),
+                    const SizedBox(height: 14),
 
-              // 3. RINCIAN MODIFIKASI & KEBUTUHAN KHUSUS
-              _buildSectionLabel("Rincian Permintaan Modifikasi", textColor),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: cardBg,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                    // Kapasitas yang Diinginkan (Wajib)
                     Text(
-                      "Deskripsi Kebutuhan Teknis / Modifikasi",
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: textColor),
+                      "Kapasitas yang Diinginkan *",
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _capacityController,
+                      enabled: !_isSubmitting,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        color: textColor,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: "Contoh: 15 kg/batch atau 200 kg/jam",
+                        hintStyle: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: subtextColor,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.speed_rounded,
+                          size: 18,
+                          color: subtextColor,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                        filled: true,
+                        fillColor: inputFill,
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: borderColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: brandColor),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // Ukuran / Dimensi Mesin (Opsional)
+                    Text(
+                      "Ukuran / Dimensi Mesin (Opsional)",
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _dimensionController,
+                      enabled: !_isSubmitting,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        color: textColor,
+                      ),
+                      decoration: InputDecoration(
+                        hintText:
+                            "Contoh: P 150cm x L 80cm (menyesuaikan ruang)",
+                        hintStyle: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: subtextColor,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.straighten_rounded,
+                          size: 18,
+                          color: subtextColor,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
+                        filled: true,
+                        fillColor: inputFill,
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: borderColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: brandColor),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // Sumber Daya (Choice Chips)
+                    Text(
+                      "Sumber Daya *",
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _powerOptions.map((option) {
+                        final isSelected = _selectedPowerSource == option;
+                        return ChoiceChip(
+                          label: Text(
+                            option,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: isSelected ? Colors.white : textColor,
+                            ),
+                          ),
+                          selected: isSelected,
+                          selectedColor: const Color(0xFF09090B),
+                          backgroundColor: inputFill,
+                          side: BorderSide(
+                            color: isSelected
+                                ? const Color(0xFF09090B)
+                                : borderColor,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          onSelected: _isSubmitting
+                              ? null
+                              : (selected) {
+                                  if (selected) {
+                                    setState(
+                                      () => _selectedPowerSource = option,
+                                    );
+                                  }
+                                },
+                        );
+                      }).toList(),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // Catatan Tambahan
+                    Text(
+                      "Catatan Tambahan (Opsional)",
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      "Jelaskan modifikasi material (SS304/SS316), penambahan PLC/layar sentuh, penyesuaian dimensi, atau kebutuhan khusus lainnya.",
-                      style: GoogleFonts.inter(fontSize: 11, color: subtextColor, height: 1.3),
+                      "Jelaskan material khusus (SS304/SS316), panel PLC/touchscreen, finishing warna, atau fitur tambahan.",
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: subtextColor,
+                        height: 1.3,
+                      ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     TextField(
-                      controller: _customFeaturesController,
+                      controller: _notesController,
+                      enabled: !_isSubmitting,
                       maxLines: 4,
-                      style: GoogleFonts.inter(fontSize: 12.5, color: textColor),
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        color: textColor,
+                      ),
                       decoration: InputDecoration(
-                        hintText: "Contoh: Mohon penambahan panel otomatisasi PLC touchscreen, material hopper dan drum full Stainless Steel 304, serta opsi warna finishing hitam matte...",
-                        hintStyle: GoogleFonts.inter(fontSize: 11.5, color: subtextColor, height: 1.35),
+                        hintText: "Contoh: Material kontak bahan full Stainless Steel 304, panel otomatisasi digital, dan roda heavy duty...",
+                        hintStyle: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          color: subtextColor,
+                          height: 1.35,
+                        ),
                         contentPadding: const EdgeInsets.all(12),
                         filled: true,
                         fillColor: inputFill,
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: borderColor)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: brandColor)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: borderColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: brandColor),
+                        ),
                       ),
                     ),
                   ],
@@ -337,8 +722,8 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
 
               const SizedBox(height: 14),
 
-              // 4. DATA KONTAK PIC PROCUREMENT (PENGADAAN)
-              _buildSectionLabel("Kontak PIC Pengadaan (Procurement)", textColor),
+              // 4. KONTAK PIC & ALAMAT PENGIRIMAN / WORKSHOP
+              _buildSectionLabel("Kontak PIC & Alamat Pengiriman", textColor),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -350,126 +735,110 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Nama Penanggung Jawab (PIC)",
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: textColor),
+                      "Nama Penanggung Jawab (PIC) *",
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: _picNameController,
-                      style: GoogleFonts.inter(fontSize: 12.5, color: textColor),
+                      enabled: !_isSubmitting,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        color: textColor,
+                      ),
                       decoration: InputDecoration(
                         hintText: "Contoh: Bpk. Bambang Hendrawan",
-                        hintStyle: GoogleFonts.inter(fontSize: 12, color: subtextColor),
-                        prefixIcon: Icon(Icons.person_outline_rounded, size: 18, color: subtextColor),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        hintStyle: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: subtextColor,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.person_outline_rounded,
+                          size: 18,
+                          color: subtextColor,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
                         filled: true,
                         fillColor: inputFill,
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: borderColor)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: brandColor)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: borderColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: brandColor),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
 
                     Text(
-                      "Nomor WhatsApp PIC",
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: textColor),
+                      "Nomor WhatsApp PIC *",
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: _picPhoneController,
+                      enabled: !_isSubmitting,
                       keyboardType: TextInputType.phone,
-                      style: GoogleFonts.inter(fontSize: 12.5, color: textColor),
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        color: textColor,
+                      ),
                       decoration: InputDecoration(
                         hintText: "Contoh: 0812-3456-7890",
-                        hintStyle: GoogleFonts.inter(fontSize: 12, color: subtextColor),
-                        prefixIcon: Icon(Icons.phone_outlined, size: 18, color: subtextColor),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        hintStyle: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: subtextColor,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.phone_outlined,
+                          size: 18,
+                          color: subtextColor,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
                         filled: true,
                         fillColor: inputFill,
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: borderColor)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: brandColor)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: borderColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: brandColor),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
 
-                    Text(
-                      "Kota / Lokasi Workshop (Instalasi Mesin)",
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: textColor),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
+                    AddressSelectorField(
                       controller: _picAddressController,
-                      style: GoogleFonts.inter(fontSize: 12.5, color: textColor),
-                      decoration: InputDecoration(
-                        hintText: "Contoh: Kawasan Industri Kendal, Jateng atau Kintamani, Bali",
-                        hintStyle: GoogleFonts.inter(fontSize: 12, color: subtextColor),
-                        prefixIcon: Icon(Icons.location_on_outlined, size: 18, color: subtextColor),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                        filled: true,
-                        fillColor: inputFill,
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: borderColor)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: brandColor)),
-                      ),
+                      label: "Alamat Pengiriman / Workshop *",
+                      hint: "Contoh: Jl. Raya Industri No. 12, Jember, Jawa Timur",
+                      minLines: 2,
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 14),
-
-              // 5. BANNER DIRECT WHATSAPP GATEWAY
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF18181B) : const Color(0xFFF4F4F5),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.white12 : const Color(0xFF09090B),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.verified_rounded, color: Colors.white, size: 18),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Penerbitan Tiket RFQ & Diskusi WA",
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                              color: textColor,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            "Setelah form terkirim, nomor tiket resmi akan otomatis dibuat dan Anda dapat langsung mengirim foto sketsa/layout workshop via chat WhatsApp.",
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              color: subtextColor,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
             ],
           ),
         ),
-
-        // Fixed Bottom Action Bar (Zinc Industrial Monokrom)
         bottomNavigationBar: Container(
           decoration: BoxDecoration(
             color: cardBg,
@@ -486,83 +855,69 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          "Kajian Tim Engineer",
-                          style: GoogleFonts.inter(fontSize: 10, color: subtextColor),
+                          "Penawaran Harga Resmi",
+                          style: GoogleFonts.inter(
+                            fontSize: 10,
+                            color: subtextColor,
+                          ),
                         ),
                         Text(
-                          "1x24 Jam Kerja",
+                          "Dihitung Admin Pabrik",
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 15,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w800,
                             color: textColor,
                           ),
                         ),
                         Text(
-                          "Surat Penawaran Resmi & CAD",
-                          style: GoogleFonts.inter(fontSize: 9.5, color: subtextColor),
+                          "$_quantity Unit • $_selectedPowerSource",
+                          style: GoogleFonts.inter(
+                            fontSize: 9.5,
+                            color: subtextColor,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 10),
                   ElevatedButton.icon(
-                    onPressed: () {
-                      final picName = _picNameController.text.trim();
-                      final picPhone = _picPhoneController.text.trim();
-                      final picAddress = _picAddressController.text.trim();
-
-                      if (picName.isEmpty || picPhone.isEmpty || picAddress.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: const Color(0xFF09090B),
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            content: Text(
-                              "Mohon lengkapi Nama PIC, Nomor WhatsApp, dan Lokasi Workshop.",
-                              style: GoogleFonts.inter(fontSize: 12, color: Colors.white),
-                            ),
-                          ),
-                        );
-                        return;
-                      }
-
-                      final machine = "${p.name} (Custom Edition)";
-                      final capacity = p.specifications.kapasitas;
-                      final baseFeatures = _customFeaturesController.text.trim().isEmpty
-                          ? "Penyesuaian spesifikasi standar pabrik (Kustomisasi Pabrikasi)."
-                          : _customFeaturesController.text.trim();
-
-                      final fullFeatures = "$baseFeatures\n\n[Lokasi Workshop / Instalasi: $picAddress]";
-
-                      appState.submitRFQ(
-                        machineType: machine,
-                        capacity: capacity,
-                        electrical: p.specifications.sumberListrik,
-                        features: fullFeatures,
-                        budget: "Konsultasi Teknis & Penawaran Resmi",
-                        targetDate: "Sesuai Jadwal Fabrikasi (30 Hari)",
-                        attachment: null,
-                      );
-
-                      final ticketNo = appState.customOrders.isNotEmpty
-                          ? appState.customOrders.first.rfqNumber
-                          : "RFQ-${DateTime.now().year}-051";
-
-                      _showSuccessRfqDialog(context, machine, ticketNo, picName, isDark);
-                    },
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => _handleSubmit(appState),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isDark ? Colors.white : const Color(0xFF09090B),
-                      foregroundColor: isDark ? const Color(0xFF09090B) : Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                      backgroundColor: const Color(0xFF09090B),
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: const Color(0xFF71717A),
+                      disabledForegroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                       elevation: 0,
                     ),
-                    icon: Icon(
-                      Icons.chat_bubble_rounded,
-                      size: 16,
-                      color: isDark ? const Color(0xFF09090B) : Colors.white,
-                    ),
+                    icon: _isSubmitting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
+                            ),
+                          )
+                        : const Icon(
+                            Icons.send_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
                     label: Text(
-                      "Kirim & Diskusi WA",
+                      _isSubmitting ? "Mengirim..." : "Kirim Pengajuan",
                       style: GoogleFonts.plusJakartaSans(
                         fontWeight: FontWeight.w800,
                         fontSize: 12.5,
@@ -599,13 +954,12 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
     String machineName,
     String ticketNo,
     String picName,
-    bool isDark,
   ) {
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Dialog(
-        backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
+        backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Padding(
           padding: const EdgeInsets.all(22),
@@ -615,143 +969,115 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
               Container(
                 width: 52,
                 height: 52,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white10 : const Color(0xFF09090B),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF09090B),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.check_rounded, color: isDark ? Colors.white : Colors.white, size: 28),
+                child: const Icon(
+                  Icons.check_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
               ),
               const SizedBox(height: 14),
               Text(
-                "Tiket RFQ Diterbitkan!",
+                "Pengajuan Custom Order Terkirim!",
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 17,
+                  fontSize: 16.5,
                   fontWeight: FontWeight.w800,
-                  color: isDark ? Colors.white : AppColors.textPrimary,
+                  color: AppColors.textPrimary,
                   letterSpacing: -0.3,
                 ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
-
-              // Pill Ticket Badge
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+                  color: const Color(0xFFEDE9FE),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFE4E4E7)),
+                  border: Border.all(color: const Color(0xFFDDD6FE)),
                 ),
                 child: Text(
-                  "NO. TIKET: $ticketNo",
+                  "NO. RFQ: $ticketNo",
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    color: isDark ? Colors.white : const Color(0xFF09090B),
+                    letterSpacing: 0.6,
+                    color: const Color(0xFF6D28D9),
                   ),
                 ),
               ),
-
               const SizedBox(height: 12),
               Text(
-                "Permintaan spesifikasi kustom untuk unit $machineName atas nama $picName telah tercatat dalam sistem antrean Lead Engineer PT MDI.",
+                "Pengajuan custom order untuk $machineName atas nama $picName telah tercatat. Tim Admin Pabrik akan menghitung dan mengirimkan penawaran harga resmi.",
                 style: GoogleFonts.inter(
                   fontSize: 11.5,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
+                  color: AppColors.textMuted,
                   height: 1.45,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
-
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF18181B) : const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      "Langkah Selanjutnya:",
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? Colors.white : AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      "Anda dapat langsung mengirimkan foto sketsa, foto denah workshop, atau berdiskusi teknis via WhatsApp resmi PT MDI.",
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
-                        height: 1.35,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // WhatsApp Direct Action Button (Pill 999 Inverted Zinc)
+              const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () {
-                    Navigator.pop(ctx); // Close dialog
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => ContactWhatsappScreen(
-                          ticketNumber: ticketNo,
-                          machineContext: machineName,
-                        ),
-                      ),
-                    );
+                    Navigator.pop(ctx);
+                    context.read<AppState>().setUserTabIndex(1);
+                    Navigator.pop(context);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? Colors.white : const Color(0xFF09090B),
-                    foregroundColor: isDark ? const Color(0xFF09090B) : Colors.white,
+                    backgroundColor: const Color(0xFF09090B),
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
                     elevation: 0,
                   ),
-                  icon: Icon(
-                    Icons.chat_bubble_rounded,
+                  icon: const Icon(
+                    Icons.list_alt_rounded,
                     size: 16,
-                    color: isDark ? const Color(0xFF09090B) : Colors.white,
+                    color: Colors.white,
                   ),
                   label: Text(
-                    "Buka WhatsApp Engineer Sekarang",
+                    "Pantau di Daftar Custom RFQ",
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: -0.2,
                     ),
                   ),
                 ),
               ),
               const SizedBox(height: 8),
-
-              // Secondary Dismiss Button
               SizedBox(
                 width: double.infinity,
-                child: TextButton(
+                child: OutlinedButton.icon(
                   onPressed: () {
-                    Navigator.pop(ctx); // Close dialog
-                    Navigator.pop(context); // Back to previous screen
+                    Navigator.pop(ctx);
+                    WhatsappLauncher.open(
+                      context,
+                      context.read<AppState>().company.contactNumber,
+                    );
                   },
-                  child: Text(
-                    "Kembali ke Detail Mesin",
-                    style: GoogleFonts.inter(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                    side: const BorderSide(color: AppColors.border),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 15),
+                  label: Text(
+                    "Diskusi via WhatsApp Admin",
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

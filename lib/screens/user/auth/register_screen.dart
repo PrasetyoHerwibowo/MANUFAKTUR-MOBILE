@@ -16,6 +16,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _addressController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
@@ -25,6 +26,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _nameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
+    _addressController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -33,6 +35,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final name = _nameController.text.trim();
     final email = _emailController.text.trim();
     final phone = _phoneController.text.trim();
+    final address = _addressController.text.trim();
     final password = _passwordController.text.trim();
 
     if (name.isEmpty) {
@@ -49,6 +52,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text("Silakan masukkan email aktif yang valid"),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    if (address.length < 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Alamat lengkap wajib diisi minimal 10 karakter"),
           backgroundColor: AppColors.error,
         ),
       );
@@ -73,6 +86,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         email: email,
         password: password,
         phone: phone.isNotEmpty ? phone : null,
+        address: address,
       );
 
       if (!mounted) return;
@@ -137,11 +151,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (modalCtx) {
-        final isDark = appState.isDarkMode;
         return Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkCardBg : Colors.white,
+            color: Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
@@ -153,7 +166,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : AppColors.border,
+                    color: AppColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -172,14 +185,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           style: GoogleFonts.outfit(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : AppColors.textPrimary,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         Text(
                           "Pilih akun Google Anda untuk membuat profil",
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],
@@ -188,7 +201,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              Divider(color: isDark ? Colors.white12 : AppColors.border),
+              Divider(color: AppColors.border),
               const SizedBox(height: 8),
 
               ...googleAccounts.map((acc) {
@@ -203,10 +216,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
+                        color: AppColors.surfaceVariant,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isDark ? Colors.white10 : AppColors.border,
+                          color: AppColors.border,
                         ),
                       ),
                       child: Row(
@@ -232,14 +245,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   style: GoogleFonts.plusJakartaSans(
                                     fontWeight: FontWeight.w600,
                                     fontSize: 13,
-                                    color: isDark ? Colors.white : AppColors.textPrimary,
+                                    color: AppColors.textPrimary,
                                   ),
                                 ),
                                 Text(
                                   acc['email']!,
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 11.5,
-                                    color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                                    color: AppColors.textSecondary,
                                   ),
                                 ),
                               ],
@@ -336,17 +349,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: isDark ? Colors.white : AppColors.textPrimary,
+            color: AppColors.textPrimary,
             size: 20,
           ),
           onPressed: () => Navigator.pop(context),
@@ -367,7 +379,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   style: GoogleFonts.outfit(
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : AppColors.textPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -375,7 +387,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   "Daftar untuk menikmati kemudahan pemesanan & konsultasi mesin.",
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 13,
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -384,10 +396,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkCardBg : Colors.white,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isDark ? Colors.white10 : AppColors.border,
+                      color: AppColors.border,
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -406,13 +418,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _nameController,
-                        style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
+                        style: TextStyle(color: AppColors.textPrimary),
                         decoration: const InputDecoration(
                           prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
                           hintText: "Contoh: Budi Santoso",
@@ -426,14 +438,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
-                        style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
+                        style: TextStyle(color: AppColors.textPrimary),
                         decoration: const InputDecoration(
                           prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
                           hintText: "nama@email.com",
@@ -447,17 +459,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _phoneController,
                         keyboardType: TextInputType.phone,
-                        style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
+                        style: TextStyle(color: AppColors.textPrimary),
                         decoration: const InputDecoration(
                           prefixIcon: Icon(Icons.phone_outlined, size: 20),
                           hintText: "0812-xxxx-xxxx",
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Alamat Lengkap (Wajib)
+                      Text(
+                        "Alamat Lengkap",
+                        style: GoogleFonts.plusJakartaSans(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _addressController,
+                        minLines: 3,
+                        maxLines: 5,
+                        keyboardType: TextInputType.streetAddress,
+                        style: const TextStyle(color: AppColors.textPrimary),
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.location_on_outlined, size: 20),
+                          hintText: "Jalan, kelurahan, kecamatan, kota/kabupaten, provinsi",
+                          alignLabelWithHint: true,
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -468,14 +504,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
-                        style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
+                        style: TextStyle(color: AppColors.textPrimary),
                         decoration: InputDecoration(
                           prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
                           suffixIcon: IconButton(
@@ -536,7 +572,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         children: [
                           Expanded(
                             child: Divider(
-                              color: isDark ? Colors.white12 : AppColors.border,
+                              color: AppColors.border,
                             ),
                           ),
                           Padding(
@@ -546,13 +582,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
-                                color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
+                                color: AppColors.textMuted,
                               ),
                             ),
                           ),
                           Expanded(
                             child: Divider(
-                              color: isDark ? Colors.white12 : AppColors.border,
+                              color: AppColors.border,
                             ),
                           ),
                         ],
@@ -567,10 +603,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           width: double.infinity,
                           height: 48,
                           decoration: BoxDecoration(
-                            color: isDark ? AppColors.darkSurface : Colors.white,
+                            color: Colors.white,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: isDark ? Colors.white12 : AppColors.border,
+                              color: AppColors.border,
                             ),
                             boxShadow: [
                               BoxShadow(
@@ -590,7 +626,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark ? Colors.white : AppColors.textPrimary,
+                                  color: AppColors.textPrimary,
                                 ),
                               ),
                             ],
@@ -609,7 +645,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     Text(
                       "Sudah memiliki akun? ",
                       style: GoogleFonts.plusJakartaSans(
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                        color: AppColors.textSecondary,
                         fontSize: 13,
                       ),
                     ),

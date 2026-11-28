@@ -1,16 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import '../../../core/models/company_info.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/whatsapp_launcher.dart';
+import '../../../providers/app_state.dart';
 
 class AboutUsScreen extends StatelessWidget {
   const AboutUsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final company = context.watch<AppState>().company;
+    final companyName = company.name.trim().isNotEmpty
+        ? company.name
+        : CompanyInfo.fallback.name;
+    final companyAddress = company.fullAddress.trim().isNotEmpty
+        ? company.fullAddress
+        : CompanyInfo.fallback.fullAddress;
+    final companyPhone = company.contactNumber.trim();
+    final companyEmail = company.email.trim().isNotEmpty
+        ? company.email
+        : CompanyInfo.fallback.email;
+    final cityLabel = company.city.trim().isNotEmpty
+        ? company.city
+        : CompanyInfo.fallback.city;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text("Tentang Kami"),
+        title: const Text('Tentang Kami'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -27,21 +46,27 @@ class AboutUsScreen extends StatelessWidget {
                       color: AppColors.primary,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.coffee_maker,
-                        color: AppColors.secondary, size: 50),
+                    child: const Icon(
+                      Icons.precision_manufacturing_rounded,
+                      color: Colors.white,
+                      size: 46,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    "PT KOPI INDUSTRI PRECISION",
+                    companyName,
+                    textAlign: TextAlign.center,
                     style: GoogleFonts.outfit(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      letterSpacing: 1,
+                      letterSpacing: 0.3,
                       color: AppColors.primary,
                     ),
                   ),
+                  const SizedBox(height: 4),
                   Text(
-                    "Pabrik Manufaktur Mesin Kopi Espresso & Roaster",
+                    'Pabrik Manufaktur Mesin Kopi & Kakao Presisi',
+                    textAlign: TextAlign.center,
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
                       color: AppColors.textSecondary,
@@ -65,7 +90,7 @@ class AboutUsScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Visi & Misi Manufaktur",
+                    'Visi & Misi Manufaktur',
                     style: GoogleFonts.outfit(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -74,7 +99,7 @@ class AboutUsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    "Kami adalah pabrikan manufaktur mesin kopi komersial pertama di Indonesia dengan standar kualitas presisi Eropa. Seluruh unit kami dirakit dengan material Stainless Steel 304 food-grade, dual boiler tembaga murni, serta kontrol suhu PID berteknologi tinggi untuk mendukung pertumbuhan ekosistem roastery & kafe nasional.",
+                    '$companyName adalah pabrikan manufaktur mesin pengolahan kopi dan kakao komersial di Indonesia dengan standar mutu presisi. Seluruh unit kami dirakit dengan material Stainless Steel 304 food-grade, komponen industri berkualitas tinggi, serta kontrol suhu presisi untuk mendukung pertumbuhan ekosistem roastery, pabrik kakao, dan kafe nasional.',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 13,
                       height: 1.6,
@@ -87,9 +112,81 @@ class AboutUsScreen extends StatelessWidget {
 
             const SizedBox(height: 20),
 
+            // Contact & Workshop Location Card
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Lokasi Workshop & Kontak Resmi',
+                    style: GoogleFonts.outfit(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _buildContactRow(
+                    icon: Icons.location_on_outlined,
+                    label: 'Alamat Workshop',
+                    value: companyAddress,
+                  ),
+                  if (companyPhone.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    _buildContactRow(
+                      icon: Icons.phone_outlined,
+                      label: 'Telepon / WhatsApp',
+                      value: companyPhone,
+                    ),
+                  ],
+                  if (companyEmail.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    _buildContactRow(
+                      icon: Icons.mail_outline_rounded,
+                      label: 'Email Resmi',
+                      value: companyEmail,
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () =>
+                          WhatsappLauncher.open(context, company.contactNumber),
+                      icon: const Icon(Icons.chat_bubble_outline_rounded,
+                          size: 16),
+                      label: Text(
+                        'Hubungi via WhatsApp',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: const BorderSide(color: AppColors.primary),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
             // Certifications
             Text(
-              "Sertifikasi Kualitas Manufaktur",
+              'Sertifikasi Kualitas Manufaktur',
               style: GoogleFonts.outfit(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -102,22 +199,23 @@ class AboutUsScreen extends StatelessWidget {
               children: [
                 _buildCertCard(
                   icon: Icons.verified_user,
-                  title: "ISO 9001:2015",
-                  subtitle: "Sistem Manajemen Mutu Manufaktur",
+                  title: 'ISO 9001:2015',
+                  subtitle: 'Sistem Manajemen Mutu Manufaktur',
                 ),
                 const SizedBox(width: 12),
                 _buildCertCard(
                   icon: Icons.security,
-                  title: "Sertifikat CE",
-                  subtitle: "Standar Keamanan Listrik & Tekanan",
+                  title: 'Sertifikat CE',
+                  subtitle: 'Standar Keamanan Listrik & Tekanan',
                 ),
               ],
             ),
 
             const SizedBox(height: 20),
 
-            // Factory Specs
+            // Factory Specs (Dark card with crisp white & light-gray text)
             Container(
+              width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: AppColors.primary,
@@ -127,17 +225,22 @@ class AboutUsScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Kapasitas Manufaktur Pabrik",
+                    'Kapasitas Manufaktur Pabrik',
                     style: GoogleFonts.outfit(
                       color: Colors.white,
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  _buildFactoryStat("Kapasitas Produksi", "50 Unit / Bulan"),
-                  _buildFactoryStat("Luas Workshop", "3.500 m² (Kawasan Industri Cikarang)"),
-                  _buildFactoryStat("Teknisi & Engineer", "45 Ahli Manufaktur Precision"),
+                  const SizedBox(height: 14),
+                  _buildFactoryStat('Kapasitas Produksi', '50 Unit / Bulan'),
+                  _buildFactoryStat('Lokasi Workshop', cityLabel),
+                  _buildFactoryStat('Luas Workshop', '3.500 m² (Jember)'),
+                  _buildFactoryStat(
+                    'Teknisi & Engineer',
+                    '45 Ahli Manufaktur Presisi',
+                    isLast: true,
+                  ),
                 ],
               ),
             ),
@@ -147,8 +250,50 @@ class AboutUsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCertCard(
-      {required IconData icon, required String title, required String subtitle}) {
+  Widget _buildContactRow({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: AppColors.primary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 10.5,
+                  color: AppColors.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12.5,
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCertCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -160,19 +305,20 @@ class AboutUsScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: AppColors.secondary, size: 28),
+            Icon(icon, color: AppColors.primary, size: 28),
             const SizedBox(height: 8),
             Text(
               title,
               style: GoogleFonts.outfit(
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
+                color: AppColors.textPrimary,
               ),
             ),
             Text(
               subtitle,
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 10,
+                fontSize: 10.5,
                 color: AppColors.textMuted,
               ),
             ),
@@ -182,20 +328,36 @@ class AboutUsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildFactoryStat(String label, String value) {
+  Widget _buildFactoryStat(String label, String value, {bool isLast = false}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
+          Expanded(
+            flex: 4,
+            child: Text(
+              label,
               style: GoogleFonts.plusJakartaSans(
-                  color: Colors.white70, fontSize: 12)),
-          Text(value,
+                color: const Color(0xFFD4D4D8),
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 6,
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
               style: GoogleFonts.plusJakartaSans(
-                  color: AppColors.secondaryLight,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12)),
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
+              ),
+            ),
+          ),
         ],
       ),
     );

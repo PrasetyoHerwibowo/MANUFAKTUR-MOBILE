@@ -91,7 +91,7 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
             // Video Controls & Info
             Container(
               padding: const EdgeInsets.all(16),
-              color: AppColors.darkSurface,
+              color: const Color(0xFF18181B),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -178,3 +178,4 @@ class _VideoPlayerModalState extends State<VideoPlayerModal> {
     );
   }
 }
+

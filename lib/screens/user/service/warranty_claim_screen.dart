@@ -5,6 +5,9 @@ import '../../../providers/app_state.dart';
 import '../../../core/models/service_ticket_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_picker_helper.dart';
+import '../../../core/utils/whatsapp_launcher.dart';
+import '../../../widgets/address_selector.dart';
+import '../../../widgets/upload_field_card.dart';
 
 class WarrantyClaimScreen extends StatefulWidget {
   final bool asStandalonePage;
@@ -35,12 +38,13 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
   final _serialController = TextEditingController(text: '');
   final _modelController = TextEditingController(text: '');
   final _purchaseDateController = TextEditingController(text: '');
+  final _addressController = TextEditingController(text: '');
   final _descriptionController = TextEditingController(text: '');
 
   String? _selectedOrderId;
-  String? _uploadedPhotoName;
-  String? _uploadedFilePath;
-  List<int>? _uploadedFileBytes;
+  UploadResult? _uploadedEvidence;
+  bool _isPickingFile = false;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -53,6 +57,9 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
     }
     if (widget.initialPurchaseDate != null && widget.initialPurchaseDate!.isNotEmpty) {
       _purchaseDateController.text = widget.initialPurchaseDate!;
+    }
+    if (widget.initialAddress != null && widget.initialAddress!.isNotEmpty) {
+      _addressController.text = widget.initialAddress!;
     }
     if (widget.initialOrderId != null && widget.initialOrderId!.isNotEmpty) {
       _selectedOrderId = widget.initialOrderId;
@@ -70,22 +77,75 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
     _serialController.dispose();
     _modelController.dispose();
     _purchaseDateController.dispose();
+    _addressController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
 
-  String _getMonthName(int month) {
-    const months = [
-      '', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-    ];
-    return (month >= 1 && month <= 12) ? months[month] : '';
+  Future<void> _contactTechnician(String? phone) async {
+    final cleaned = (phone ?? '').trim();
+    if (cleaned.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Nomor WhatsApp teknisi belum tersedia.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    await WhatsappLauncher.open(context, cleaned);
+  }
+
+  Future<void> _pickWarrantyEvidence() async {
+    if (_isPickingFile || _isSubmitting) return;
+    setState(() => _isPickingFile = true);
+    try {
+      final result = await FilePickerHelper.showUploadSourceSheet(
+        context: context,
+        title: "Unggah Foto / Video Bukti Kerusakan",
+        subtitle: "Format didukung: JPG, PNG, JPEG, MP4 (Maksimal 25 MB)",
+        brandColor: const Color(0xFF047857),
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'mp4'],
+        maxSizeBytes: 25 * 1024 * 1024,
+        allowVideo: true,
+      );
+      if (!mounted || result == null) return;
+
+      final bytesLen = result.fileBytes?.length ?? 0;
+      if (bytesLen > 25 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Ukuran file melebihi batas maksimal 25 MB! Silakan pilih foto atau video yang lebih kecil."),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      final ext = result.fileName.toLowerCase().split('.').last;
+      if (!['jpg', 'jpeg', 'png', 'mp4'].contains(ext)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Format file tidak didukung! Harap unggah foto (JPG/PNG) atau video (MP4)."),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      setState(() => _uploadedEvidence = result);
+    } finally {
+      if (mounted) {
+        setState(() => _isPickingFile = false);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
     final claims = appState.warrantyClaims;
     final canPop = widget.asStandalonePage || Navigator.canPop(context);
 
@@ -95,17 +155,17 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Sub-Switcher: [Ajukan Klaim Baru] vs [Riwayat Klaim (N)]
-          _buildSubSwitcher(claims.length, isDark),
+          _buildSubSwitcher(claims.length),
 
           const SizedBox(height: 12),
 
           // Show Form View or Direct Claim List View (No Stacking Banners on History!)
           if (_claimSubTab == 0) ...[
-            _buildCompactWarrantyHeader(isDark),
+            _buildCompactWarrantyHeader(),
             const SizedBox(height: 12),
-            _buildClaimFormView(context, appState, isDark),
+            _buildClaimFormView(context, appState),
           ] else ...[
-            _buildCleanClaimListView(claims, isDark),
+            _buildCleanClaimListView(claims),
           ],
         ],
       ),
@@ -114,16 +174,16 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
     if (widget.asStandalonePage) {
       return Scaffold(
         backgroundColor:
-            isDark ? AppColors.darkBackground : const Color(0xFFF8F9FA),
+            const Color(0xFFF8F9FA),
         appBar: AppBar(
-          backgroundColor: isDark ? AppColors.darkBackground : Colors.white,
+          backgroundColor: Colors.white,
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: canPop
               ? IconButton(
                   icon: Icon(
                     Icons.arrow_back_rounded,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: const Color(0xFF0F172A),
                   ),
                   onPressed: () => Navigator.pop(context),
                 )
@@ -133,7 +193,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
             style: GoogleFonts.outfit(
               fontSize: 17,
               fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              color: const Color(0xFF0F172A),
             ),
           ),
         ),
@@ -145,18 +205,18 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
   }
 
   /// Compact, Elegant Warranty Header (Warm, Soft, No Overflows)
-  Widget _buildCompactWarrantyHeader(bool isDark) {
+  Widget _buildCompactWarrantyHeader() {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+          color: const Color(0xFFE5E7EB),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -167,9 +227,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
           Container(
             padding: const EdgeInsets.all(9),
             decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF0F172A)
-                  : const Color(0xFFECFDF5), // Soft mint tint
+              color: const Color(0xFFECFDF5), // Soft mint tint
               borderRadius: BorderRadius.circular(10),
             ),
             child: const Icon(
@@ -188,7 +246,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                   style: GoogleFonts.outfit(
                     fontSize: 14.5,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: const Color(0xFF0F172A),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -196,7 +254,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                   "Penggantian komponen original & perbaikan tanpa biaya untuk kerusakan manufaktur.",
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: const Color(0xFF64748B),
                   ),
                 ),
               ],
@@ -208,14 +266,14 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
   }
 
   /// Sub-Switcher: [Ajukan Klaim Baru] vs [Riwayat Klaim]
-  Widget _buildSubSwitcher(int claimCount, bool isDark) {
+  Widget _buildSubSwitcher(int claimCount) {
     return Container(
       padding: const EdgeInsets.all(3.5),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : const Color(0xFFF1F5F9),
+        color: const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+          color: const Color(0xFFE5E7EB),
         ),
       ),
       child: Row(
@@ -231,7 +289,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                   _claimSubTab = 0;
                 });
               },
-              isDark: isDark,
+              
             ),
           ),
           const SizedBox(width: 4),
@@ -246,7 +304,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                   _claimSubTab = 1;
                 });
               },
-              isDark: isDark,
+              
             ),
           ),
         ],
@@ -260,11 +318,11 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
     required bool isSelected,
     required int? badgeCount,
     required VoidCallback onTap,
-    required bool isDark,
+    
   }) {
-    final activeBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final activeFg = isDark ? Colors.white : const Color(0xFF0F172A);
-    final inactiveFg = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final activeBg = Colors.white;
+    final activeFg = const Color(0xFF0F172A);
+    final inactiveFg = const Color(0xFF64748B);
 
     return GestureDetector(
       onTap: onTap,
@@ -278,7 +336,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+                    color: Colors.black.withValues(alpha: 0.04),
                     blurRadius: 4,
                     offset: const Offset(0, 1),
                   ),
@@ -314,8 +372,8 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                     const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? (isDark ? Colors.white12 : const Color(0xFFE2E8F0))
-                      : (isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                      ? (const Color(0xFFE2E8F0))
+                      : (const Color(0xFFE2E8F0)),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -324,8 +382,8 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     color: isSelected
-                        ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                        : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                        ? (const Color(0xFF0F172A))
+                        : (const Color(0xFF475569)),
                   ),
                 ),
               ),
@@ -338,7 +396,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
 
   /// 3A. Modern Claim Form (Grouped, Non-Stacked)
   Widget _buildClaimFormView(
-      BuildContext context, AppState appState, bool isDark) {
+      BuildContext context, AppState appState) {
     final myMachines = appState.myCustomerMachines;
     final bool hasSelectedMachine = _serialController.text.isNotEmpty &&
         _modelController.text.isNotEmpty;
@@ -350,14 +408,14 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : Colors.white,
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+              color: const Color(0xFFE5E7EB),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                color: Colors.black.withValues(alpha: 0.03),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -369,11 +427,11 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
               _buildFormSectionHeader(
                 icon: Icons.precision_manufacturing_rounded,
                 iconColor: const Color(0xFFC07F42), // Warm Coffee Accent
-                iconBg: isDark ? const Color(0xFF332A15) : const Color(0xFFFEF3C7),
+                iconBg: const Color(0xFFFEF3C7),
                 title: "1. Data Mesin & Pembelian",
                 subtitle:
                     "Nomor seri unit dan tanggal serah terima untuk verifikasi garansi",
-                isDark: isDark,
+                
               ),
               const SizedBox(height: 14),
 
@@ -382,7 +440,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                 Container(
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                    color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: const Color(0xFFC07F42).withValues(alpha: 0.5),
@@ -415,7 +473,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                                     style: GoogleFonts.outfit(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.bold,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      color: const Color(0xFF0F172A),
                                     ),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
@@ -435,10 +493,10 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 8, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: isDark ? Colors.white10 : Colors.white,
+                                      color: Colors.white,
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                        color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
+                                        color: const Color(0xFFCBD5E1),
                                       ),
                                     ),
                                     child: Row(
@@ -470,10 +528,10 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: isDark ? Colors.black26 : Colors.white,
+                                    color: Colors.white,
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
-                                      color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                                      color: const Color(0xFFE2E8F0),
                                     ),
                                   ),
                                   child: Row(
@@ -487,7 +545,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                                         style: GoogleFonts.plusJakartaSans(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
-                                          color: isDark ? Colors.white70 : const Color(0xFF334155),
+                                          color: const Color(0xFF334155),
                                         ),
                                       ),
                                     ],
@@ -533,7 +591,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white70 : const Color(0xFF1E293B),
+                    color: const Color(0xFF1E293B),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -541,7 +599,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                   "Pilih unit mesin yang mengalami kendala kerusakan fisik:",
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
-                    color: isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B),
+                    color: const Color(0xFF64748B),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -551,24 +609,24 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                      color: const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+                        color: const Color(0xFFE2E8F0),
                       ),
                     ),
                     child: Row(
                       children: [
                         Icon(Icons.info_outline_rounded,
                             size: 18,
-                            color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                            color: const Color(0xFF64748B)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             "Belum ada unit mesin yang terdaftar di akun Anda.",
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11,
-                              color: isDark ? Colors.white70 : const Color(0xFF475569),
+                              color: const Color(0xFF475569),
                             ),
                           ),
                         ),
@@ -587,6 +645,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                       final sn = m['serial_number']?.toString() ?? '-';
                       final orderCode = m['order_code']?.toString() ?? '';
                       final purchaseDate = m['purchase_date']?.toString() ?? '15 Jan 2026';
+                      final address = m['delivery_address']?.toString() ?? '';
 
                       return InkWell(
                         onTap: () {
@@ -595,16 +654,19 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                             _modelController.text = model;
                             _purchaseDateController.text = purchaseDate;
                             _selectedOrderId = m['order_id']?.toString();
+                            if (_addressController.text.trim().isEmpty && address.isNotEmpty) {
+                              _addressController.text = address;
+                            }
                           });
                         },
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           padding: const EdgeInsets.all(11),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                            color: const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                              color: const Color(0xFFE2E8F0),
                             ),
                           ),
                           child: Row(
@@ -628,7 +690,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                                       style: GoogleFonts.outfit(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.bold,
-                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        color: const Color(0xFF0F172A),
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -638,9 +700,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                                       "SN: $sn ${orderCode.isNotEmpty ? '• PO: $orderCode' : ''}",
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 10.5,
-                                        color: isDark
-                                            ? AppColors.darkTextSecondary
-                                            : const Color(0xFF64748B),
+                                        color: const Color(0xFF64748B),
                                       ),
                                     ),
                                   ],
@@ -679,14 +739,14 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : Colors.white,
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+              color: const Color(0xFFE5E7EB),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                color: Colors.black.withValues(alpha: 0.03),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -698,27 +758,25 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
               _buildFormSectionHeader(
                 icon: Icons.report_problem_rounded,
                 iconColor: const Color(0xFFE11D48), // Rose red accent
-                iconBg: isDark
-                    ? const Color(0xFFE11D48).withValues(alpha: 0.22)
-                    : const Color(0xFFFFE4E6),
+                iconBg: const Color(0xFFFFE4E6),
                 title: "2. Kendala Kerusakan & Bukti Fisik",
                 subtitle:
                     "Jelaskan gejala kerusakan komponen dan lampirkan foto/video unit",
-                isDark: isDark,
+                
               ),
               const SizedBox(height: 14),
 
-              _buildInputLabel("Deskripsi Kendala / Kerusakan Komponen", isDark),
+              _buildInputLabel("Deskripsi Kendala / Kerusakan Komponen"),
               TextField(
                 controller: _descriptionController,
                 minLines: 2,
                 maxLines: 4,
                 style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
                   fontSize: 13,
                 ),
                 decoration: InputDecoration(
-                  fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8F9FA),
+                  fillColor: const Color(0xFFF8F9FA),
                   filled: true,
                   prefixIcon: const Icon(Icons.notes_rounded,
                       size: 19,
@@ -729,13 +787,13 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(
-                      color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+                      color: const Color(0xFFE5E7EB),
                     ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(
-                      color: isDark ? Colors.white54 : const Color(0xFF0F172A),
+                      color: const Color(0xFF0F172A),
                     ),
                   ),
                 ),
@@ -743,145 +801,29 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
 
               const SizedBox(height: 14),
 
-              _buildInputLabel("Lampiran Bukti Foto / Dokumen Unit", isDark),
-              InkWell(
-                onTap: () async {
-                  final result = await FilePickerHelper.showUploadSourceSheet(
-                    context: context,
-                    title: "Unggah Foto / Video Bukti Kerusakan",
-                    subtitle: "Format didukung: JPG, PNG, JPEG, MP4 (Maksimal 25 MB)",
-                    isDark: isDark,
-                    brandColor: const Color(0xFF047857),
-                    allowedExtensions: ['jpg', 'jpeg', 'png', 'mp4'],
-                    maxSizeBytes: 25 * 1024 * 1024,
-                    allowVideo: true,
-                  );
-                  if (result != null) {
-                    final bytesLen = result.fileBytes?.length ?? 0;
-                    if (bytesLen > 25 * 1024 * 1024) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Ukuran file melebihi batas maksimal 25 MB! Silakan pilih foto atau video yang lebih kecil."),
-                          backgroundColor: AppColors.error,
-                        ),
-                      );
-                      return;
-                    }
+              AddressSelectorField(
+                controller: _addressController,
+                label: 'Alamat Kunjungan Teknisi',
+                hint: 'Tuliskan alamat lengkap lokasi unit mesin untuk kunjungan teknisi',
+                minLines: 2,
+              ),
 
-                    final ext = result.fileName.toLowerCase().split('.').last;
-                    if (!['jpg', 'jpeg', 'png', 'mp4'].contains(ext)) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Format file tidak didukung! Harap unggah foto (JPG/PNG) atau video (MP4)."),
-                          backgroundColor: AppColors.error,
-                        ),
-                      );
-                      return;
-                    }
+              const SizedBox(height: 14),
 
-                    setState(() {
-                      _uploadedPhotoName = result.fileName;
-                      _uploadedFilePath = result.filePath;
-                      _uploadedFileBytes = result.fileBytes;
-                    });
-                  }
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: _uploadedPhotoName != null
-                        ? (isDark
-                            ? const Color(0xFF14332A)
-                            : const Color(0xFFECFDF5))
-                        : (isDark
-                            ? const Color(0xFF1E293B)
-                            : const Color(0xFFF8F9FA)),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _uploadedPhotoName != null
-                          ? const Color(0xFF047857)
-                          : (isDark ? Colors.white12 : const Color(0xFFE5E7EB)),
-                      width: _uploadedPhotoName != null ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: _uploadedPhotoName != null
-                              ? const Color(0xFF047857).withValues(alpha: 0.15)
-                              : (isDark
-                                  ? Colors.white10
-                                  : const Color(0xFFE2E8F0)),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          _uploadedPhotoName != null
-                              ? Icons.check_circle_rounded
-                              : Icons.add_a_photo_outlined,
-                          color: _uploadedPhotoName != null
-                              ? const Color(0xFF047857)
-                              : (isDark
-                                  ? Colors.white60
-                                  : const Color(0xFF64748B)),
-                          size: 18,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _uploadedPhotoName ?? "Unggah Foto / Video Bukti Kerusakan",
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12.5,
-                                fontWeight: _uploadedPhotoName != null
-                                    ? FontWeight.bold
-                                    : FontWeight.w600,
-                                color: _uploadedPhotoName != null
-                                    ? const Color(0xFF047857)
-                                    : (isDark
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A)),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _uploadedPhotoName != null
-                                  ? "File siap dikirim ke tim teknik evaluasi"
-                                  : "Format JPG, PNG, MP4 (Maks. 25 MB)",
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10.5,
-                                color: isDark
-                                    ? AppColors.darkTextSecondary
-                                    : const Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (_uploadedPhotoName != null)
-                        IconButton(
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                          onPressed: () {
-                            setState(() {
-                              _uploadedPhotoName = null;
-                            });
-                          },
-                        )
-                      else
-                        const Icon(Icons.cloud_upload_outlined,
-                            size: 19, color: Color(0xFF94A3B8)),
-                    ],
-                  ),
-                ),
+              _buildInputLabel("Lampiran Bukti Foto / Video Unit"),
+              UploadFieldCard(
+                title: 'Unggah Foto / Video Bukti Kerusakan',
+                formatHint: 'Format JPG, PNG, MP4 (Maks. 25 MB)',
+                file: _uploadedEvidence,
+                isLoading: _isPickingFile || _isSubmitting,
+                loadingLabel: _isSubmitting
+                    ? 'Mengunggah bukti & mengirim klaim...'
+                    : 'Memproses berkas...',
+                icon: Icons.add_a_photo_outlined,
+                onPick: (_isPickingFile || _isSubmitting) ? null : _pickWarrantyEvidence,
+                onRemove: (_isPickingFile || _isSubmitting)
+                    ? null
+                    : () => setState(() => _uploadedEvidence = null),
               ),
             ],
           ),
@@ -894,66 +836,105 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
           width: double.infinity,
           height: 48,
           child: ElevatedButton.icon(
-            onPressed: () {
-              if (_serialController.text.trim().isEmpty ||
-                  _modelController.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                        "Harap pilih mesin yang mengalami kendala terlebih dahulu!"),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
-                return;
-              }
+            onPressed: _isSubmitting
+                ? null
+                : () async {
+                    if (_serialController.text.trim().isEmpty ||
+                        _modelController.text.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                              "Harap pilih mesin yang mengalami kendala terlebih dahulu!"),
+                          backgroundColor: AppColors.error,
+                        ),
+                      );
+                      return;
+                    }
 
-              if (_descriptionController.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                        "Harap isi deskripsi kendala kerusakan unit mesin!"),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
-                return;
-              }
+                    if (_descriptionController.text.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                              "Harap isi deskripsi kendala kerusakan unit mesin!"),
+                          backgroundColor: AppColors.error,
+                        ),
+                      );
+                      return;
+                    }
 
-              final photo =
-                  _uploadedPhotoName ?? 'bukti_kerusakan.jpg';
-              final messenger = ScaffoldMessenger.of(context);
-              
-              appState.submitWarrantyClaim(
-                serialNumber: _serialController.text.trim(),
-                machineModel: _modelController.text.trim(),
-                orderId: _selectedOrderId ?? widget.initialOrderId,
-                purchaseDate: _purchaseDateController.text.trim(),
-                damageDescription: _descriptionController.text.trim(),
-                photoPath: photo,
-                filePath: _uploadedFilePath,
-                fileBytes: _uploadedFileBytes,
-                fileName: _uploadedPhotoName,
-                address: widget.initialAddress,
-              ).then((_) {
-                messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      "Klaim garansi & bukti fisik berhasil dikirim ke pabrik! Tim Engineering akan memverifikasi keabsahannya.",
-                      style: TextStyle(fontSize: 12.5),
+                    final messenger = ScaffoldMessenger.of(context);
+                    setState(() => _isSubmitting = true);
+
+                    try {
+                      final photo =
+                          _uploadedEvidence?.fileName ?? 'bukti_kerusakan.jpg';
+                      final visitAddr = _addressController.text.trim();
+
+                      final success = await appState.submitWarrantyClaim(
+                        serialNumber: _serialController.text.trim(),
+                        machineModel: _modelController.text.trim(),
+                        orderId: _selectedOrderId ?? widget.initialOrderId,
+                        purchaseDate: _purchaseDateController.text.trim(),
+                        damageDescription: _descriptionController.text.trim(),
+                        photoPath: photo,
+                        filePath: _uploadedEvidence?.filePath,
+                        fileBytes: _uploadedEvidence?.fileBytes,
+                        fileName: _uploadedEvidence?.fileName,
+                        address: visitAddr.isNotEmpty
+                            ? visitAddr
+                            : widget.initialAddress,
+                      );
+
+                      if (!mounted) return;
+                      if (success) {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              "Klaim garansi & bukti fisik berhasil dikirim ke pabrik! Tim Engineering akan memverifikasi keabsahannya.",
+                              style: TextStyle(fontSize: 12.5),
+                            ),
+                            backgroundColor: Color(0xFF047857),
+                            duration: Duration(seconds: 3),
+                          ),
+                        );
+                        setState(() {
+                          _descriptionController.clear();
+                          _uploadedEvidence = null;
+                          _claimSubTab = 1;
+                        });
+                      } else {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              appState.lastWarrantyError ??
+                                  "Gagal mengirim klaim garansi ke server.",
+                              style: const TextStyle(fontSize: 12.5),
+                            ),
+                            backgroundColor: AppColors.error,
+                            duration: const Duration(seconds: 4),
+                          ),
+                        );
+                      }
+                    } finally {
+                      if (mounted) {
+                        setState(() => _isSubmitting = false);
+                      }
+                    }
+                  },
+            icon: _isSubmitting
+                ? const SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: Colors.white,
                     ),
-                    backgroundColor: Color(0xFF047857),
-                    duration: Duration(seconds: 3),
-                  ),
-                );
-                if (mounted) {
-                  setState(() {
-                    _claimSubTab = 1;
-                  });
-                }
-              });
-            },
-            icon: const Icon(Icons.send_rounded, size: 17),
+                  )
+                : const Icon(Icons.send_rounded, size: 17),
             label: Text(
-              "KIRIM PENGAJUAN KLAIM GARANSI",
+              _isSubmitting
+                  ? "MENGIRIM KLAIM GARANSI..."
+                  : "KIRIM PENGAJUAN KLAIM GARANSI",
               style: GoogleFonts.plusJakartaSans(
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
@@ -961,8 +942,10 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
               ),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: isDark ? const Color(0xFF16A34A) : const Color(0xFF0F172A),
+              backgroundColor: const Color(0xFF0F172A),
               foregroundColor: Colors.white,
+              disabledBackgroundColor: const Color(0xFF64748B),
+              disabledForegroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -977,16 +960,16 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
   }
 
   /// 3B. Direct Clean Claim List View (No Role: User, No Stacking)
-  Widget _buildCleanClaimListView(List<WarrantyClaimModel> claims, bool isDark) {
+  Widget _buildCleanClaimListView(List<WarrantyClaimModel> claims) {
     if (claims.isEmpty) {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : Colors.white,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+            color: const Color(0xFFE5E7EB),
           ),
         ),
         child: Column(
@@ -994,7 +977,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
             Icon(
               Icons.verified_outlined,
               size: 44,
-              color: isDark ? Colors.white30 : const Color(0xFF94A3B8),
+              color: const Color(0xFF94A3B8),
             ),
             const SizedBox(height: 12),
             Text(
@@ -1002,7 +985,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
               style: GoogleFonts.outfit(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white70 : const Color(0xFF0F172A),
+                color: const Color(0xFF0F172A),
               ),
             ),
             const SizedBox(height: 4),
@@ -1011,7 +994,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 12,
-                color: isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B),
+                color: const Color(0xFF64748B),
               ),
             ),
             const SizedBox(height: 16),
@@ -1024,9 +1007,9 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
               icon: const Icon(Icons.shield_outlined, size: 16),
               label: const Text("Ajukan Klaim Sekarang"),
               style: OutlinedButton.styleFrom(
-                foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
+                foregroundColor: const Color(0xFF0F172A),
                 side: BorderSide(
-                  color: isDark ? Colors.white54 : const Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -1052,7 +1035,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                 style: GoogleFonts.outfit(
                   fontSize: 14.5,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
                 ),
               ),
               const SizedBox(height: 2),
@@ -1060,7 +1043,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                 "Seluruh klaim diverifikasi langsung oleh Departemen Teknik & Suku Cadang Pabrik.",
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: const Color(0xFF64748B),
                 ),
               ),
             ],
@@ -1074,7 +1057,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
           itemCount: claims.length,
           itemBuilder: (context, index) {
             final clm = claims[index];
-            return _buildCompactClaimCard(clm, isDark);
+            return _buildCompactClaimCard(clm);
           },
         ),
 
@@ -1084,21 +1067,21 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
   }
 
   /// Compact, Clean Claim Card
-  Widget _buildCompactClaimCard(WarrantyClaimModel clm, bool isDark) {
+  Widget _buildCompactClaimCard(WarrantyClaimModel clm) {
     final isApproved = clm.status.toLowerCase().contains('disetujui');
     final isRejected = clm.status.toLowerCase().contains('ditolak');
 
     final statusBg = isApproved
-        ? (isDark ? const Color(0xFF14332A) : const Color(0xFFECFDF5))
+        ? (const Color(0xFFECFDF5))
         : isRejected
-            ? (isDark ? const Color(0xFF3B1010) : const Color(0xFFFEF2F2))
-            : (isDark ? const Color(0xFF332A15) : const Color(0xFFFEF3C7));
+            ? (const Color(0xFFFEF2F2))
+            : (const Color(0xFFFEF3C7));
 
     final statusFg = isApproved
-        ? (isDark ? const Color(0xFF86EFAC) : const Color(0xFF047857))
+        ? (const Color(0xFF047857))
         : isRejected
-            ? (isDark ? const Color(0xFFFCA5A5) : const Color(0xFFDC2626))
-            : (isDark ? const Color(0xFFFDE047) : const Color(0xFFB45309));
+            ? (const Color(0xFFDC2626))
+            : (const Color(0xFFB45309));
 
     final statusIcon = isApproved
         ? Icons.check_circle_rounded
@@ -1109,14 +1092,14 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+          color: const Color(0xFFE5E7EB),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -1139,7 +1122,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                     style: GoogleFonts.outfit(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: const Color(0xFF0F172A),
                     ),
                   ),
                 ),
@@ -1179,29 +1162,35 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Icon(Icons.confirmation_number_outlined,
-                        size: 13, color: Color(0xFFC07F42)), // Warm Bronze
-                    const SizedBox(width: 5),
-                    Text(
-                      "No. Seri: ${clm.serialNumber}",
-                      style: GoogleFonts.plusJakartaSans(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11.5,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.confirmation_number_outlined,
+                            size: 13, color: Color(0xFFC07F42)), // Warm Bronze
+                        const SizedBox(width: 5),
+                        Text(
+                          "No. Seri: ${clm.serialNumber}",
+                          style: GoogleFonts.plusJakartaSans(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 11.5,
+                            color: const Color(0xFF0F172A),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
                     Text("•",
                         style: TextStyle(
-                            color: isDark ? Colors.white38 : const Color(0xFFCBD5E1))),
-                    const SizedBox(width: 8),
+                            color: const Color(0xFFCBD5E1))),
                     Text(
                       "Beli: ${clm.purchaseDate}",
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
-                        color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                        color: const Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -1211,7 +1200,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                   clm.damageDescription,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11.5,
-                    color: isDark ? Colors.white70 : const Color(0xFF475569),
+                    color: const Color(0xFF475569),
                     height: 1.45,
                   ),
                 ),
@@ -1222,12 +1211,10 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF1E293B)
-                        : const Color(0xFFF1F5F9),
+                    color: const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+                      color: const Color(0xFFE5E7EB),
                     ),
                   ),
                   child: Row(
@@ -1236,14 +1223,18 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                       const Icon(Icons.image_outlined,
                           size: 13, color: Color(0xFF047857)),
                       const SizedBox(width: 5),
-                      Text(
-                        clm.photoPath,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? Colors.white70
-                              : const Color(0xFF334155),
+                      Flexible(
+                        child: Text(
+                          clm.photoPath.contains('/')
+                              ? clm.photoPath.split('/').last
+                              : clm.photoPath,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF334155),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 5),
@@ -1252,6 +1243,79 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                     ],
                   ),
                 ),
+
+                if ((clm.technicianName != null &&
+                        clm.technicianName!.trim().isNotEmpty) ||
+                    (clm.technicianPhone != null &&
+                        clm.technicianPhone!.trim().isNotEmpty) ||
+                    clm.hasScheduledVisit) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8F9FA),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.engineering_rounded,
+                          size: 15,
+                          color: Color(0xFF047857),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            (clm.technicianName != null &&
+                                    clm.technicianName!.trim().isNotEmpty)
+                                ? clm.technicianName!
+                                : 'Tim Teknisi Garansi Pabrik',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFF0F172A),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: () => _contactTechnician(clm.technicianPhone),
+                          borderRadius: BorderRadius.circular(6),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDCFCE7),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.chat_rounded,
+                                    size: 12, color: Color(0xFF15803D)),
+                                const SizedBox(width: 4),
+                                Text(
+                                  "Hubungi",
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFF15803D),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -1266,7 +1330,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
     required Color iconBg,
     required String title,
     required String subtitle,
-    required bool isDark,
+    
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1289,7 +1353,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                 style: GoogleFonts.outfit(
                   fontSize: 14.5,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
                 ),
               ),
               const SizedBox(height: 1),
@@ -1297,7 +1361,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                 subtitle,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11,
-                  color: isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B),
+                  color: const Color(0xFF64748B),
                 ),
               ),
             ],
@@ -1307,7 +1371,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
     );
   }
 
-  Widget _buildInputLabel(String label, bool isDark) {
+  Widget _buildInputLabel(String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 5.0),
       child: Text(
@@ -1315,7 +1379,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
         style: GoogleFonts.plusJakartaSans(
           fontWeight: FontWeight.w600,
           fontSize: 11.5,
-          color: isDark ? Colors.white70 : const Color(0xFF334155),
+          color: const Color(0xFF334155),
         ),
       ),
     );

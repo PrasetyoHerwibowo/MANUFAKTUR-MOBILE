@@ -5,9 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../core/utils/file_picker_helper.dart';
+import '../../../core/utils/whatsapp_launcher.dart';
 import '../../../providers/app_state.dart';
 import '../../../core/models/service_ticket_model.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../widgets/address_selector.dart';
+import '../../../widgets/upload_field_card.dart';
 import 'warranty_claim_screen.dart';
 
 class BookingServiceScreen extends StatefulWidget {
@@ -54,9 +57,9 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
   ServiceTicketType _selectedServiceType = ServiceTicketType.maintenanceRutin;
 
   // Upload Foto Kerusakan Mesin (Opsional)
-  String? _uploadedPhotoName;
-  String? _uploadedFilePath;
-  Uint8List? _uploadedFileBytes;
+  UploadResult? _uploadedPhoto;
+  bool _isPickingFile = false;
+  bool _isSubmitting = false;
 
   String _getMonthName(int month) {
     const months = [
@@ -64,6 +67,148 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
     ];
     return (month >= 1 && month <= 12) ? months[month] : '';
+  }
+
+  String _normalizeSerial(String raw) => raw.trim().toLowerCase();
+
+  String _normalizeDateKey(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+
+    final isoMatch = RegExp(r'(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(trimmed);
+    if (isoMatch != null) {
+      final y = isoMatch.group(1)!;
+      final m = isoMatch.group(2)!.padLeft(2, '0');
+      final d = isoMatch.group(3)!.padLeft(2, '0');
+      return '$y-$m-$d';
+    }
+
+    final dmyMatch = RegExp(r'(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})').firstMatch(trimmed);
+    if (dmyMatch != null) {
+      final d = dmyMatch.group(1)!.padLeft(2, '0');
+      final m = dmyMatch.group(2)!.padLeft(2, '0');
+      final y = dmyMatch.group(3)!;
+      return '$y-$m-$d';
+    }
+
+    const monthMap = <String, String>{
+      'januari': '01', 'jan': '01',
+      'februari': '02', 'feb': '02',
+      'maret': '03', 'mar': '03',
+      'april': '04', 'apr': '04',
+      'mei': '05', 'may': '05',
+      'juni': '06', 'jun': '06',
+      'juli': '07', 'jul': '07',
+      'agustus': '08', 'agu': '08', 'agt': '08', 'aug': '08',
+      'september': '09', 'sep': '09',
+      'oktober': '10', 'okt': '10', 'oct': '10',
+      'november': '11', 'nov': '11',
+      'desember': '12', 'des': '12', 'dec': '12',
+    };
+    final textMatch = RegExp(r'(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})').firstMatch(trimmed);
+    if (textMatch != null) {
+      final d = textMatch.group(1)!.padLeft(2, '0');
+      final mName = textMatch.group(2)!.toLowerCase();
+      final y = textMatch.group(3)!;
+      final m = monthMap[mName];
+      if (m != null) return '$y-$m-$d';
+    }
+
+    return trimmed.toLowerCase();
+  }
+
+  String _serviceTypeLabel(ServiceTicketType type) {
+    switch (type) {
+      case ServiceTicketType.maintenanceRutin:
+        return 'Maintenance Rutin (6 Bulan)';
+      case ServiceTicketType.kalibrasiBoiler:
+        return 'Kalibrasi & Descaling Boiler';
+      case ServiceTicketType.repairMesin:
+        return 'Perbaikan / Repair Mesin';
+      case ServiceTicketType.emergencyService:
+        return 'Emergency Service 24/7';
+    }
+  }
+
+  bool _hasDuplicateBooking(
+    List<ServiceTicketModel> existingTickets, {
+    required String serialNumber,
+    required String date,
+    required ServiceTicketType serviceType,
+  }) {
+    final normSn = _normalizeSerial(serialNumber);
+    final normDate = _normalizeDateKey(date);
+    if (normSn.isEmpty || normDate.isEmpty) return false;
+
+    return existingTickets.any((t) {
+      if (t.status == TicketStatus.dibatalkan) return false;
+      return _normalizeSerial(t.serialNumber) == normSn &&
+          _normalizeDateKey(t.preferredDate) == normDate &&
+          t.type == serviceType;
+    });
+  }
+
+  Future<void> _contactTechnician(String? phone) async {
+    final cleaned = (phone ?? '').trim();
+    if (cleaned.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Nomor WhatsApp teknisi belum tersedia.'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    await WhatsappLauncher.open(context, cleaned);
+  }
+
+  Future<void> _pickServicePhoto() async {
+    if (_isPickingFile || _isSubmitting) return;
+    setState(() => _isPickingFile = true);
+    try {
+      final result = await FilePickerHelper.showUploadSourceSheet(
+        context: context,
+        title: "Unggah Foto Kerusakan / Kendala Mesin",
+        subtitle: "Ambil foto langsung atau pilih dari galeri (JPG, JPEG, PNG • Maks. 5 MB)",
+        brandColor: const Color(0xFFE11D48),
+        allowedExtensions: ['jpg', 'jpeg', 'png'],
+        maxSizeBytes: 5 * 1024 * 1024,
+        allowVideo: false,
+        allowPdf: false,
+        isService: true,
+      );
+      if (!mounted || result == null) return;
+
+      final bytesLen = result.fileBytes?.length ?? 0;
+      if (bytesLen > 5 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Ukuran foto melebihi batas maksimal 5 MB!"),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      final ext = result.fileName.toLowerCase().split('.').last;
+      if (!['jpg', 'jpeg', 'png'].contains(ext)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Format berkas harus berupa gambar JPG, JPEG, atau PNG."),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
+      setState(() => _uploadedPhoto = result);
+    } finally {
+      if (mounted) {
+        setState(() => _isPickingFile = false);
+      }
+    }
   }
 
   @override
@@ -118,67 +263,35 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
   }
 
   // Smooth, non-jarring status badge colors
-  Color _statusBgColor(TicketStatus status, bool isDark) {
-    if (isDark) {
-      switch (status) {
-        case TicketStatus.menungguVerifikasi:
-          return const Color(0xFF332A15);
-        case TicketStatus.dijadwalkan:
-          return const Color(0xFF1E293B);
-        case TicketStatus.teknisiOtw:
-        case TicketStatus.dalamPengerjaan:
-          return const Color(0xFF332A15);
-        case TicketStatus.selesai:
-          return const Color(0xFF14332A);
-        case TicketStatus.dibatalkan:
-          return const Color(0xFF3B1E1E);
-      }
-    } else {
-      switch (status) {
-        case TicketStatus.menungguVerifikasi:
-          return const Color(0xFFFEF3C7);
-        case TicketStatus.dijadwalkan:
-          return const Color(0xFFEFF6FF); // Pastel blue
-        case TicketStatus.teknisiOtw:
-        case TicketStatus.dalamPengerjaan:
-          return const Color(0xFFFEF3C7); // Pastel amber
-        case TicketStatus.selesai:
-          return const Color(0xFFECFDF5); // Pastel mint
-        case TicketStatus.dibatalkan:
-          return const Color(0xFFFEE2E2);
-      }
+  Color _statusBgColor(TicketStatus status) {
+    switch (status) {
+      case TicketStatus.menungguVerifikasi:
+        return const Color(0xFFFEF3C7);
+      case TicketStatus.dijadwalkan:
+        return const Color(0xFFEFF6FF); // Pastel blue
+      case TicketStatus.teknisiOtw:
+      case TicketStatus.dalamPengerjaan:
+        return const Color(0xFFFEF3C7); // Pastel amber
+      case TicketStatus.selesai:
+        return const Color(0xFFECFDF5); // Pastel mint
+      case TicketStatus.dibatalkan:
+        return const Color(0xFFFEE2E2);
     }
   }
 
-  Color _statusTextColor(TicketStatus status, bool isDark) {
-    if (isDark) {
-      switch (status) {
-        case TicketStatus.menungguVerifikasi:
-          return const Color(0xFFFDE047);
-        case TicketStatus.dijadwalkan:
-          return const Color(0xFF93C5FD);
-        case TicketStatus.teknisiOtw:
-        case TicketStatus.dalamPengerjaan:
-          return const Color(0xFFFDE047);
-        case TicketStatus.selesai:
-          return const Color(0xFF86EFAC);
-        case TicketStatus.dibatalkan:
-          return const Color(0xFFFCA5A5);
-      }
-    } else {
-      switch (status) {
-        case TicketStatus.menungguVerifikasi:
-          return const Color(0xFFB45309);
-        case TicketStatus.dijadwalkan:
-          return const Color(0xFF1D4ED8);
-        case TicketStatus.teknisiOtw:
-        case TicketStatus.dalamPengerjaan:
-          return const Color(0xFFB45309);
-        case TicketStatus.selesai:
-          return const Color(0xFF047857);
-        case TicketStatus.dibatalkan:
-          return const Color(0xFFB91C1C);
-      }
+  Color _statusTextColor(TicketStatus status) {
+    switch (status) {
+      case TicketStatus.menungguVerifikasi:
+        return const Color(0xFFB45309);
+      case TicketStatus.dijadwalkan:
+        return const Color(0xFF1D4ED8);
+      case TicketStatus.teknisiOtw:
+      case TicketStatus.dalamPengerjaan:
+        return const Color(0xFFB45309);
+      case TicketStatus.selesai:
+        return const Color(0xFF047857);
+      case TicketStatus.dibatalkan:
+        return const Color(0xFFB91C1C);
     }
   }
 
@@ -201,20 +314,19 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
     final canPop = Navigator.canPop(context);
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF8F9FA),
+      backgroundColor: const Color(0xFFF8F9FA),
       appBar: canPop
           ? AppBar(
-              backgroundColor: isDark ? AppColors.darkBackground : Colors.white,
+              backgroundColor: Colors.white,
               elevation: 0,
               scrolledUnderElevation: 0,
               leading: IconButton(
                 icon: Icon(
                   Icons.arrow_back_rounded,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
                 ),
                 onPressed: () => Navigator.pop(context),
               ),
@@ -223,7 +335,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 style: GoogleFonts.outfit(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
                 ),
               ),
             )
@@ -232,14 +344,14 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
         child: Column(
           children: [
             // Top Segmented Switcher (Booking Servis vs Klaim Garansi)
-            _buildTopSegmentedTabs(isDark),
+            _buildTopSegmentedTabs(),
 
             // Main Views
             Expanded(
               child: TabBarView(
                 controller: _mainTabController,
                 children: [
-                  _buildBookingServisTab(context, appState, isDark),
+                  _buildBookingServisTab(context, appState),
                   WarrantyClaimScreen(
                     initialSerialNumber: widget.initialSerialNumber,
                     initialMachineModel: widget.initialMachineModel,
@@ -247,7 +359,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                     initialOrderId: widget.initialOrderId,
                     initialAddress: widget.initialAddress,
                   ),
-                  _buildWarrantyVisitsTab(context, appState, isDark),
+                  _buildWarrantyVisitsTab(context, appState),
                 ],
               ),
             ),
@@ -258,15 +370,15 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
   }
 
   /// Modern Segmented Capsule Switcher (Smooth, Gentle on Eyes)
-  Widget _buildTopSegmentedTabs(bool isDark) {
+  Widget _buildTopSegmentedTabs() {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: Colors.white,
         border: Border(
           bottom: BorderSide(
-            color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+            color: const Color(0xFFE5E7EB),
             width: 1,
           ),
         ),
@@ -275,7 +387,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
         height: 42,
         padding: const EdgeInsets.all(3.5),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+          color: const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -286,7 +398,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 icon: Icons.handyman_outlined,
                 activeIcon: Icons.handyman_rounded,
                 label: "Booking Servis",
-                isDark: isDark,
+                
               ),
             ),
             Expanded(
@@ -295,7 +407,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 icon: Icons.shield_outlined,
                 activeIcon: Icons.shield_rounded,
                 label: "Klaim Garansi",
-                isDark: isDark,
+                
               ),
             ),
             Expanded(
@@ -304,7 +416,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 icon: Icons.calendar_month_outlined,
                 activeIcon: Icons.calendar_month_rounded,
                 label: "Jadwal Garansi",
-                isDark: isDark,
+                
               ),
             ),
           ],
@@ -318,12 +430,12 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
     required IconData icon,
     required IconData activeIcon,
     required String label,
-    required bool isDark,
+    
   }) {
     final isSelected = _currentTab == index;
-    final activeBg = isDark ? const Color(0xFF0F172A) : Colors.white;
-    final activeFg = isDark ? Colors.white : const Color(0xFF0F172A);
-    final inactiveFg = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final activeBg = Colors.white;
+    final activeFg = const Color(0xFF0F172A);
+    final inactiveFg = const Color(0xFF64748B);
 
     return GestureDetector(
       onTap: () {
@@ -342,7 +454,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 4,
                     offset: const Offset(0, 1.5),
                   ),
@@ -350,21 +462,26 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
               : null,
         ),
         alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               isSelected ? activeIcon : icon,
-              size: 15,
+              size: 14,
               color: isSelected ? activeFg : inactiveFg,
             ),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12.5,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                color: isSelected ? activeFg : inactiveFg,
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  color: isSelected ? activeFg : inactiveFg,
+                ),
               ),
             ),
           ],
@@ -375,7 +492,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
 
   /// Booking Servis Content (Ultra Clean, Non-Stacked)
   Widget _buildBookingServisTab(
-      BuildContext context, AppState appState, bool isDark) {
+      BuildContext context, AppState appState) {
     final tickets = appState.serviceTickets;
 
     return SingleChildScrollView(
@@ -384,15 +501,15 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Sub-Switcher: [Jadwalkan Servis Baru] vs [Daftar Tiket]
-          _buildSubSwitcher(tickets.length, isDark),
+          _buildSubSwitcher(tickets.length),
 
           const SizedBox(height: 12),
 
           // Show Form View or Direct Ticket List View
           if (_bookingSubTab == 0) ...[
-            _buildBookingFormView(context, appState, isDark),
+            _buildBookingFormView(context, appState),
           ] else ...[
-            _buildCleanTicketListView(context, appState, tickets, isDark),
+            _buildCleanTicketListView(context, appState, tickets),
           ],
         ],
       ),
@@ -400,14 +517,14 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
   }
 
   /// Sub-Switcher: [Jadwalkan Servis Baru] vs [Daftar Tiket]
-  Widget _buildSubSwitcher(int ticketCount, bool isDark) {
+  Widget _buildSubSwitcher(int ticketCount) {
     return Container(
       padding: const EdgeInsets.all(3.5),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : const Color(0xFFF1F5F9),
+        color: const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+          color: const Color(0xFFE5E7EB),
         ),
       ),
       child: Row(
@@ -423,7 +540,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                   _bookingSubTab = 0;
                 });
               },
-              isDark: isDark,
+              
             ),
           ),
           const SizedBox(width: 4),
@@ -438,7 +555,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                   _bookingSubTab = 1;
                 });
               },
-              isDark: isDark,
+              
             ),
           ),
         ],
@@ -452,11 +569,11 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
     required bool isSelected,
     required int? badgeCount,
     required VoidCallback onTap,
-    required bool isDark,
+    
   }) {
-    final activeBg = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final activeFg = isDark ? Colors.white : const Color(0xFF0F172A);
-    final inactiveFg = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final activeBg = Colors.white;
+    final activeFg = const Color(0xFF0F172A);
+    final inactiveFg = const Color(0xFF64748B);
 
     return GestureDetector(
       onTap: onTap,
@@ -470,7 +587,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+                    color: Colors.black.withValues(alpha: 0.04),
                     blurRadius: 4,
                     offset: const Offset(0, 1),
                   ),
@@ -505,8 +622,8 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? (isDark ? Colors.white12 : const Color(0xFFE2E8F0))
-                      : (isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                      ? (const Color(0xFFE2E8F0))
+                      : (const Color(0xFFE2E8F0)),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -515,8 +632,8 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     color: isSelected
-                        ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                        : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                        ? (const Color(0xFF0F172A))
+                        : (const Color(0xFF475569)),
                   ),
                 ),
               ),
@@ -529,7 +646,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
 
   /// 4A. Clean, Well-Organized Booking Form (Direct, Non-Stacked)
   Widget _buildBookingFormView(
-      BuildContext context, AppState appState, bool isDark) {
+      BuildContext context, AppState appState) {
     final myMachines = appState.myCustomerMachines;
     final bool hasSelectedMachine = _serialNumberController.text.isNotEmpty &&
         _machineModelController.text.isNotEmpty;
@@ -541,14 +658,14 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : Colors.white,
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+              color: const Color(0xFFE5E7EB),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                color: Colors.black.withValues(alpha: 0.03),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -560,12 +677,10 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
               _buildFormSectionHeader(
                 icon: Icons.coffee_maker_rounded,
                 iconColor: const Color(0xFFC07F42), // Warm Coffee Accent
-                iconBg: isDark
-                    ? const Color(0xFFC07F42).withValues(alpha: 0.25)
-                    : const Color(0xFFFEF3C7),
+                iconBg: const Color(0xFFFEF3C7),
                 title: "1. Data Mesin & Jenis Servis",
                 subtitle: "Tentukan mesin yang perlu diservis dan tindakan teknisi",
-                isDark: isDark,
+                
               ),
               const SizedBox(height: 14),
 
@@ -574,7 +689,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 Container(
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                    color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: const Color(0xFFC07F42).withValues(alpha: 0.5),
@@ -607,7 +722,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                     style: GoogleFonts.outfit(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.bold,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      color: const Color(0xFF0F172A),
                                     ),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
@@ -626,10 +741,10 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 8, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: isDark ? Colors.white10 : Colors.white,
+                                      color: Colors.white,
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                        color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
+                                        color: const Color(0xFFCBD5E1),
                                       ),
                                     ),
                                     child: Row(
@@ -661,10 +776,10 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: isDark ? Colors.black26 : Colors.white,
+                                    color: Colors.white,
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
-                                      color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                                      color: const Color(0xFFE2E8F0),
                                     ),
                                   ),
                                   child: Row(
@@ -678,7 +793,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                         style: GoogleFonts.plusJakartaSans(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
-                                          color: isDark ? Colors.white70 : const Color(0xFF334155),
+                                          color: const Color(0xFF334155),
                                         ),
                                       ),
                                     ],
@@ -723,7 +838,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white70 : const Color(0xFF1E293B),
+                    color: const Color(0xFF1E293B),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -731,7 +846,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                   "Pilih mesin yang ingin dijadwalkan kunjungan servis teknisi:",
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
-                    color: isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B),
+                    color: const Color(0xFF64748B),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -741,24 +856,24 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                     width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                      color: const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+                        color: const Color(0xFFE2E8F0),
                       ),
                     ),
                     child: Row(
                       children: [
                         Icon(Icons.info_outline_rounded,
                             size: 18,
-                            color: isDark ? Colors.white60 : const Color(0xFF64748B)),
+                            color: const Color(0xFF64748B)),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             "Belum ada unit mesin yang terdaftar di akun Anda. Anda perlu memiliki pesanan mesin untuk booking servis.",
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11,
-                              color: isDark ? Colors.white70 : const Color(0xFF475569),
+                              color: const Color(0xFF475569),
                             ),
                           ),
                         ),
@@ -793,10 +908,10 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                         child: Container(
                           padding: const EdgeInsets.all(11),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                            color: const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                              color: const Color(0xFFE2E8F0),
                             ),
                           ),
                           child: Row(
@@ -820,7 +935,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                       style: GoogleFonts.outfit(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.bold,
-                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        color: const Color(0xFF0F172A),
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -830,9 +945,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                       "SN: $sn ${orderCode.isNotEmpty ? '• PO: $orderCode' : ''}",
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 10.5,
-                                        color: isDark
-                                            ? AppColors.darkTextSecondary
-                                            : const Color(0xFF64748B),
+                                        color: const Color(0xFF64748B),
                                       ),
                                     ),
                                   ],
@@ -864,9 +977,9 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
 
               const SizedBox(height: 16),
 
-              _buildInputLabel("Kategori Tindakan Servis", isDark),
+              _buildInputLabel("Kategori Tindakan Servis"),
               const SizedBox(height: 4),
-              _buildServiceTypeSelector(isDark),
+              _buildServiceTypeSelector(),
             ],
           ),
         ),
@@ -877,14 +990,14 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : Colors.white,
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+              color: const Color(0xFFE5E7EB),
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+                color: Colors.black.withValues(alpha: 0.03),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -896,86 +1009,38 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
               _buildFormSectionHeader(
                 icon: Icons.calendar_month_rounded,
                 iconColor: const Color(0xFF2563EB), // Blue Accent
-                iconBg: isDark
-                    ? const Color(0xFF2563EB).withValues(alpha: 0.22)
-                    : const Color(0xFFEFF6FF),
+                iconBg: const Color(0xFFEFF6FF),
                 title: "2. Waktu Kunjungan & Lokasi",
                 subtitle: "Tentukan tanggal kedatangan dan alamat fasilitas kafe/pabrik",
-                isDark: isDark,
+                
               ),
               const SizedBox(height: 14),
 
               // Selector Tanggal Kunjungan Servis
-              _buildAvailableDateSelector(isDark),
+              _buildAvailableDateSelector(),
 
               const SizedBox(height: 14),
 
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildInputLabel("Alamat Lokasi Kafe / Pabrik", isDark),
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _addressController.text =
-                            "Jl. Sudirman No. 45, Jakarta Selatan (Kafe Utama)";
-                      });
-                    },
-                    child: Text(
-                      "Gunakan Alamat Profil",
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF2563EB),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              TextField(
+              AddressSelectorField(
                 controller: _addressController,
+                label: 'Alamat Lokasi Kafe / Pabrik',
+                hint: 'Alamat lengkap lokasi unit mesin...',
                 minLines: 2,
-                maxLines: 3,
-                style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  fontSize: 13,
-                ),
-                decoration: InputDecoration(
-                  fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8F9FA),
-                  filled: true,
-                  prefixIcon: const Icon(Icons.location_on_outlined,
-                      size: 19,
-                      color: Color(0xFFE11D48)), // Distinct Rose Red icon
-                  hintText: "Alamat lengkap lokasi unit mesin...",
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(
-                      color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(
-                      color: isDark ? Colors.white54 : const Color(0xFF0F172A),
-                    ),
-                  ),
-                ),
               ),
 
               const SizedBox(height: 14),
 
-              _buildInputLabel("Catatan Keluhan / Instruksi Tambahan", isDark),
+              _buildInputLabel("Catatan Keluhan / Instruksi Tambahan"),
               TextField(
                 controller: _descriptionController,
                 minLines: 2,
                 maxLines: 4,
                 style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
                   fontSize: 13,
                 ),
                 decoration: InputDecoration(
-                  fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8F9FA),
+                  fillColor: const Color(0xFFF8F9FA),
                   filled: true,
                   prefixIcon: const Icon(Icons.notes_rounded,
                       size: 19,
@@ -986,13 +1051,13 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(
-                      color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+                      color: const Color(0xFFE5E7EB),
                     ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                     borderSide: BorderSide(
-                      color: isDark ? Colors.white54 : const Color(0xFF0F172A),
+                      color: const Color(0xFF0F172A),
                     ),
                   ),
                 ),
@@ -1000,155 +1065,28 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
 
               // Upload Foto Kerusakan / Error Mesin (Opsional, terutama untuk Perbaikan / Repair Mesin)
               const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _buildInputLabel(
-                    _selectedServiceType == ServiceTicketType.repairMesin
-                        ? "Foto Kerusakan / Error Mesin (Opsional)"
-                        : "Foto Kendala / Kondisi Mesin (Opsional)",
-                    isDark,
-                  ),
-                  if (_uploadedPhotoName != null)
-                    GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _uploadedPhotoName = null;
-                          _uploadedFilePath = null;
-                          _uploadedFileBytes = null;
-                        });
-                      },
-                      child: Text(
-                        "Hapus Foto",
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFFE11D48),
-                        ),
-                      ),
-                    ),
-                ],
+              _buildInputLabel(
+                _selectedServiceType == ServiceTicketType.repairMesin
+                    ? "Foto Kerusakan / Error Mesin (Opsional)"
+                    : "Foto Kendala / Kondisi Mesin (Opsional)",
               ),
-              InkWell(
-                onTap: () async {
-                  final result = await FilePickerHelper.showUploadSourceSheet(
-                    context: context,
-                    title: "Unggah Foto Kerusakan / Kendala Mesin",
-                    subtitle: "Ambil foto langsung atau pilih dari galeri (JPG, JPEG, PNG • Maks. 5 MB)",
-                    isDark: isDark,
-                    brandColor: const Color(0xFFE11D48),
-                    allowedExtensions: ['jpg', 'jpeg', 'png'],
-                    maxSizeBytes: 5 * 1024 * 1024,
-                    allowVideo: false,
-                    allowPdf: false,
-                    isService: true,
-                  );
-                  if (result != null) {
-                    final bytesLen = result.fileBytes?.length ?? 0;
-                    if (bytesLen > 5 * 1024 * 1024) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Ukuran foto melebihi batas maksimal 5 MB!"),
-                          backgroundColor: AppColors.error,
-                        ),
-                      );
-                      return;
-                    }
-
-                    final ext = result.fileName.toLowerCase().split('.').last;
-                    if (!['jpg', 'jpeg', 'png'].contains(ext)) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text("Format berkas harus berupa gambar JPG, JPEG, atau PNG."),
-                          backgroundColor: AppColors.error,
-                        ),
-                      );
-                      return;
-                    }
-
-                    setState(() {
-                      _uploadedPhotoName = result.fileName;
-                      _uploadedFilePath = result.filePath;
-                      _uploadedFileBytes = result.fileBytes;
-                    });
-                  }
-                },
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: _uploadedPhotoName != null
-                        ? (isDark ? const Color(0xFF14332A) : const Color(0xFFECFDF5))
-                        : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8F9FA)),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _uploadedPhotoName != null
-                          ? const Color(0xFF15803D)
-                          : (_selectedServiceType == ServiceTicketType.repairMesin
-                              ? (isDark ? const Color(0xFFE11D48).withValues(alpha: 0.5) : const Color(0xFFFECDD3))
-                              : (isDark ? Colors.white10 : const Color(0xFFE5E7EB))),
-                      width: _uploadedPhotoName != null ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: _uploadedPhotoName != null
-                              ? const Color(0xFF15803D).withValues(alpha: 0.15)
-                              : (isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          _uploadedPhotoName != null
-                              ? Icons.check_circle_rounded
-                              : Icons.camera_alt_outlined,
-                          color: _uploadedPhotoName != null
-                              ? const Color(0xFF15803D)
-                              : (isDark ? Colors.white70 : const Color(0xFF0F172A)),
-                          size: 18,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _uploadedPhotoName ?? "Ambil / Unggah Foto Kerusakan (Kamera / Galeri)",
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12.5,
-                                fontWeight: _uploadedPhotoName != null ? FontWeight.bold : FontWeight.w600,
-                                color: _uploadedPhotoName != null
-                                    ? const Color(0xFF15803D)
-                                    : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _uploadedPhotoName != null
-                                  ? "Foto siap dilampirkan ke laporan servis teknisi"
-                                  : (_selectedServiceType == ServiceTicketType.repairMesin
-                                      ? "Disarankan untuk mempermudah identifikasi suku cadang/error (Maks. 5 MB)"
-                                      : "Opsional · Format JPG, JPEG, PNG (Maks. 5 MB)"),
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 10.5,
-                                color: isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (_uploadedPhotoName != null)
-                        const Icon(Icons.check_rounded, color: Color(0xFF15803D), size: 18)
-                      else
-                        const Icon(Icons.cloud_upload_outlined, color: Color(0xFF94A3B8), size: 18),
-                    ],
-                  ),
-                ),
+              UploadFieldCard(
+                title: _selectedServiceType == ServiceTicketType.repairMesin
+                    ? 'Unggah Foto Kerusakan / Error Mesin'
+                    : 'Unggah Foto Kendala / Kondisi Mesin',
+                formatHint: _selectedServiceType == ServiceTicketType.repairMesin
+                    ? 'Disarankan untuk identifikasi error · JPG, JPEG, PNG (Maks. 5 MB)'
+                    : 'Opsional · Format JPG, JPEG, PNG (Maks. 5 MB)',
+                file: _uploadedPhoto,
+                isLoading: _isPickingFile || _isSubmitting,
+                loadingLabel: _isSubmitting
+                    ? 'Mengirim pengajuan servis...'
+                    : 'Memproses foto...',
+                icon: Icons.camera_alt_outlined,
+                onPick: (_isPickingFile || _isSubmitting) ? null : _pickServicePhoto,
+                onRemove: (_isPickingFile || _isSubmitting)
+                    ? null
+                    : () => setState(() => _uploadedPhoto = null),
               ),
             ],
           ),
@@ -1156,99 +1094,150 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
 
         const SizedBox(height: 18),
 
-        // Submit Button (Deep Slate in Light Mode, Accent in Dark Mode)
+        // Submit Button
         SizedBox(
           width: double.infinity,
           height: 48,
           child: ElevatedButton.icon(
-            onPressed: () async {
-              if (_serialNumberController.text.trim().isEmpty ||
-                  _machineModelController.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text("Harap pilih mesin yang ingin diservis terlebih dahulu!"),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
-                return;
-              }
+            onPressed: _isSubmitting
+                ? null
+                : () async {
+                    final sn = _serialNumberController.text.trim();
+                    final model = _machineModelController.text.trim();
+                    if (sn.isEmpty || model.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text("Harap pilih mesin yang ingin diservis terlebih dahulu!"),
+                          backgroundColor: AppColors.error,
+                        ),
+                      );
+                      return;
+                    }
 
-              if (_dateController.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text("Harap pilih tanggal kunjungan servis yang tersedia!"),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
-                return;
-              }
+                    if (_dateController.text.trim().isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text("Harap pilih tanggal kunjungan servis yang tersedia!"),
+                          backgroundColor: AppColors.error,
+                        ),
+                      );
+                      return;
+                    }
 
-              // Konversi foto kerusakan ke base64 jika dilampirkan (opsional)
-              String? base64Photo;
-              if (_uploadedFileBytes != null || _uploadedFilePath != null) {
-                Uint8List? bytes = _uploadedFileBytes;
-                if (bytes == null && _uploadedFilePath != null) {
-                  try {
-                    bytes = await File(_uploadedFilePath!).readAsBytes();
-                  } catch (_) {}
-                }
+                    final preferredDate = _selectedDateIso ?? _dateController.text.trim();
 
-                if (bytes != null && bytes.isNotEmpty) {
-                  final ext = (_uploadedPhotoName ?? '').toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
-                  base64Photo = 'data:image/$ext;base64,${base64Encode(bytes)}';
-                }
-              }
+                    // Pre-check duplikat: tanggal sama + mesin (serial_number) sama + jenis servis sama (abaikan dibatalkan)
+                    if (_hasDuplicateBooking(
+                      appState.serviceTickets,
+                      serialNumber: sn,
+                      date: preferredDate,
+                      serviceType: _selectedServiceType,
+                    )) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            "Mesin SN $sn sudah memiliki booking ${_serviceTypeLabel(_selectedServiceType)} pada ${_dateController.text}. Pilih tanggal, jenis servis, atau mesin lain.",
+                          ),
+                          backgroundColor: AppColors.error,
+                          behavior: SnackBarBehavior.floating,
+                          duration: const Duration(seconds: 4),
+                        ),
+                      );
+                      return;
+                    }
 
-              final res = await appState.createServiceTicket(
-                serialNumber: _serialNumberController.text.trim(),
-                machineModel: _machineModelController.text.trim(),
-                orderId: _selectedOrderId ?? widget.initialOrderId,
-                type: _selectedServiceType,
-                preferredDate: _selectedDateIso ?? _dateController.text.trim(),
-                preferredTime: '', // Jam fleksibel sesuai rute teknisi
-                address: _addressController.text.trim(),
-                issueDescription: _descriptionController.text.trim(),
-                photo: base64Photo,
-              );
+                    final messenger = ScaffoldMessenger.of(context);
+                    setState(() => _isSubmitting = true);
 
-              if (res['success'] == true && mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      res['message'] ?? "Pengajuan booking berhasil dikirim! Status Pending menunggu konfirmasi admin pabrik.",
-                      style: const TextStyle(fontSize: 12.5),
+                    try {
+                      // Konversi foto kerusakan ke base64 jika dilampirkan (opsional)
+                      String? base64Photo;
+                      final picked = _uploadedPhoto;
+                      if (picked != null &&
+                          (picked.fileBytes != null || picked.filePath != null)) {
+                        Uint8List? bytes = picked.fileBytes;
+                        if (bytes == null && picked.filePath != null) {
+                          try {
+                            bytes = await File(picked.filePath!).readAsBytes();
+                          } catch (_) {}
+                        }
+
+                        if (bytes != null && bytes.isNotEmpty) {
+                          final ext = picked.fileName.toLowerCase().endsWith('.png')
+                              ? 'png'
+                              : 'jpeg';
+                          base64Photo = 'data:image/$ext;base64,${base64Encode(bytes)}';
+                        }
+                      }
+
+                      final success = await appState.createServiceTicket(
+                        serialNumber: sn,
+                        machineModel: model,
+                        orderId: _selectedOrderId ?? widget.initialOrderId,
+                        type: _selectedServiceType,
+                        preferredDate: preferredDate,
+                        preferredTime: '', // Jam fleksibel sesuai rute teknisi
+                        address: _addressController.text.trim(),
+                        issueDescription: _descriptionController.text.trim(),
+                        photo: base64Photo,
+                      );
+
+                      if (!mounted) return;
+                      if (success) {
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              "Pengajuan booking berhasil dikirim! Status Pending menunggu konfirmasi admin pabrik.",
+                              style: TextStyle(fontSize: 12.5),
+                            ),
+                            backgroundColor: Color(0xFF15803D),
+                            duration: Duration(seconds: 4),
+                          ),
+                        );
+
+                        setState(() {
+                          _serialNumberController.clear();
+                          _machineModelController.clear();
+                          _dateController.clear();
+                          _selectedDateIso = null;
+                          _descriptionController.clear();
+                          _selectedOrderId = null;
+                          _uploadedPhoto = null;
+                          _bookingSubTab = 1;
+                        });
+                      } else {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              appState.lastServiceError ??
+                                  "Gagal mengirim pengajuan booking ke server.",
+                            ),
+                            backgroundColor: AppColors.error,
+                            behavior: SnackBarBehavior.floating,
+                            duration: const Duration(seconds: 4),
+                          ),
+                        );
+                      }
+                    } finally {
+                      if (mounted) {
+                        setState(() => _isSubmitting = false);
+                      }
+                    }
+                  },
+            icon: _isSubmitting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: Colors.white,
                     ),
-                    backgroundColor: const Color(0xFF15803D),
-                    duration: const Duration(seconds: 4),
-                  ),
-                );
-
-                setState(() {
-                  _serialNumberController.clear();
-                  _machineModelController.clear();
-                  _dateController.clear();
-                  _selectedDateIso = null;
-                  _addressController.clear();
-                  _descriptionController.clear();
-                  _selectedOrderId = null;
-                  _uploadedPhotoName = null;
-                  _uploadedFilePath = null;
-                  _uploadedFileBytes = null;
-                  _bookingSubTab = 1;
-                });
-              } else if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(res['message'] ?? "Gagal mengirim pengajuan booking ke backend."),
-                    backgroundColor: AppColors.error,
-                    duration: const Duration(seconds: 4),
-                  ),
-                );
-              }
-            },
-            icon: const Icon(Icons.send_rounded, size: 18),
+                  )
+                : const Icon(Icons.send_rounded, size: 18),
             label: Text(
-              "KIRIM PENGAJUAN BOOKING SERVIS",
+              _isSubmitting
+                  ? "MENGIRIM PENGAJUAN..."
+                  : "KIRIM PENGAJUAN BOOKING SERVIS",
               style: GoogleFonts.plusJakartaSans(
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
@@ -1256,8 +1245,10 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
               ),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: isDark ? AppColors.secondary : const Color(0xFF0F172A),
+              backgroundColor: const Color(0xFF0F172A),
               foregroundColor: Colors.white,
+              disabledBackgroundColor: const Color(0xFF64748B),
+              disabledForegroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -1273,7 +1264,6 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
 
   /// Modal Bottom Sheet Kalender Pemilihan Tanggal dengan Batas Kuota 3 Servis / Hari
   Future<void> _showDatePickerWithQuota(BuildContext context) async {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final appState = Provider.of<AppState>(context, listen: false);
 
     if (appState.availableServiceDates.isEmpty) {
@@ -1285,7 +1275,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: isDark ? const Color(0xFF111827) : Colors.white,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -1330,7 +1320,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
+                    color: const Color(0xFFCBD5E1),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -1340,31 +1330,33 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Pilih Tanggal Servis",
-                        style: GoogleFonts.outfit(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Pilih Tanggal Servis",
+                          style: GoogleFonts.outfit(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF0F172A),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        "Maksimal kuota 3 servis per hari (Penuh tidak dapat dipilih)",
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11,
-                          color: isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B),
+                        const SizedBox(height: 2),
+                        Text(
+                          "Maksimal kuota 3 servis per hari (Penuh tidak dapat dipilih)",
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            color: const Color(0xFF64748B),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(modalCtx),
                     icon: const Icon(Icons.close_rounded, size: 20),
-                    color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                    color: const Color(0xFF64748B),
                   ),
                 ],
               ),
@@ -1416,17 +1408,17 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF))
+                              ? (const Color(0xFFEFF6FF))
                               : (!canBook
-                                  ? (isDark ? Colors.white.withValues(alpha: 0.03) : const Color(0xFFF8FAFC))
-                                  : (isDark ? const Color(0xFF1F2937) : Colors.white)),
+                                  ? (const Color(0xFFF8FAFC))
+                                  : (Colors.white)),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSelected
                                 ? const Color(0xFF2563EB)
                                 : (!canBook
-                                    ? (isDark ? Colors.white10 : const Color(0xFFE2E8F0))
-                                    : (isDark ? Colors.white12 : const Color(0xFFE2E8F0))),
+                                    ? (const Color(0xFFE2E8F0))
+                                    : (const Color(0xFFE2E8F0))),
                             width: isSelected ? 1.5 : 1,
                           ),
                         ),
@@ -1438,18 +1430,18 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                               height: 40,
                               decoration: BoxDecoration(
                                 color: !canBook
-                                    ? (isDark ? Colors.white10 : const Color(0xFFE2E8F0))
+                                    ? (const Color(0xFFE2E8F0))
                                     : (isSelected
                                         ? const Color(0xFF2563EB)
-                                        : (isDark ? const Color(0xFF374151) : const Color(0xFFF1F5F9))),
+                                        : (const Color(0xFFF1F5F9))),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Icon(
                                 !canBook ? Icons.block_rounded : Icons.calendar_today_rounded,
                                 size: 18,
                                 color: !canBook
-                                    ? (isDark ? Colors.white38 : const Color(0xFF94A3B8))
-                                    : (isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF475569))),
+                                    ? (const Color(0xFF94A3B8))
+                                    : (isSelected ? Colors.white : (const Color(0xFF475569))),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -1465,8 +1457,8 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                       fontSize: 13.5,
                                       fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                                       color: !canBook
-                                          ? (isDark ? Colors.white38 : const Color(0xFF94A3B8))
-                                          : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                          ? (const Color(0xFF94A3B8))
+                                          : (const Color(0xFF0F172A)),
                                     ),
                                   ),
                                   const SizedBox(height: 2),
@@ -1478,8 +1470,8 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                       fontSize: 11,
                                       fontWeight: FontWeight.w500,
                                       color: !canBook
-                                          ? (isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626))
-                                          : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
+                                          ? (const Color(0xFFDC2626))
+                                          : (const Color(0xFF059669)),
                                     ),
                                   ),
                                 ],
@@ -1491,14 +1483,10 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: isDark
-                                      ? const Color(0xFF7F1D1D).withValues(alpha: 0.3)
-                                      : const Color(0xFFFEE2E2),
+                                  color: const Color(0xFFFEE2E2),
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
-                                    color: isDark
-                                        ? const Color(0xFF991B1B)
-                                        : const Color(0xFFFCA5A5),
+                                    color: const Color(0xFFFCA5A5),
                                     width: 0.8,
                                   ),
                                 ),
@@ -1508,7 +1496,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                     Icon(
                                       Icons.cancel_outlined,
                                       size: 11,
-                                      color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
+                                      color: const Color(0xFFB91C1C),
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
@@ -1516,7 +1504,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
-                                        color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C),
+                                        color: const Color(0xFFB91C1C),
                                       ),
                                     ),
                                   ],
@@ -1528,14 +1516,12 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                 decoration: BoxDecoration(
                                   color: isSelected
                                       ? const Color(0xFF2563EB)
-                                      : (isDark
-                                          ? const Color(0xFF064E3B).withValues(alpha: 0.3)
-                                          : const Color(0xFFDCFCE7)),
+                                      : (const Color(0xFFDCFCE7)),
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
                                     color: isSelected
                                         ? const Color(0xFF1D4ED8)
-                                        : (isDark ? const Color(0xFF065F46) : const Color(0xFF86EFAC)),
+                                        : (const Color(0xFF86EFAC)),
                                     width: 0.8,
                                   ),
                                 ),
@@ -1546,7 +1532,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                     fontWeight: FontWeight.w700,
                                     color: isSelected
                                         ? Colors.white
-                                        : (isDark ? const Color(0xFF6EE7B7) : const Color(0xFF15803D)),
+                                        : (const Color(0xFF15803D)),
                                   ),
                                 ),
                               ),
@@ -1565,7 +1551,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
   }
 
   /// Card Selector Tanggal Kunjungan Servis
-  Widget _buildAvailableDateSelector(bool isDark) {
+  Widget _buildAvailableDateSelector() {
     final hasSelection = _dateController.text.isNotEmpty;
     return InkWell(
       onTap: () => _showDatePickerWithQuota(context),
@@ -1574,12 +1560,12 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : Colors.white,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: hasSelection
                 ? const Color(0xFF2563EB).withValues(alpha: 0.5)
-                : (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+                : (const Color(0xFFE2E8F0)),
             width: hasSelection ? 1.5 : 1,
           ),
         ),
@@ -1617,7 +1603,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 13.5,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color: const Color(0xFF0F172A),
                         ),
                       ),
                     ],
@@ -1626,7 +1612,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white10 : const Color(0xFFF1F5F9),
+                    color: const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
@@ -1670,7 +1656,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w500,
-                        color: isDark ? const Color(0xFF86EFAC) : const Color(0xFF047857),
+                        color: const Color(0xFF047857),
                       ),
                     ),
                   ),
@@ -1684,7 +1670,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
   }
 
   /// Interactive Service Category Selector
-  Widget _buildServiceTypeSelector(bool isDark) {
+  Widget _buildServiceTypeSelector() {
     final categories = [
       {
         'type': ServiceTicketType.maintenanceRutin,
@@ -1736,17 +1722,13 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? (isDark
-                        ? accentColor.withValues(alpha: 0.15)
-                        : const Color(0xFFF1F5F9))
-                    : (isDark
-                        ? const Color(0xFF1E293B).withValues(alpha: 0.5)
-                        : const Color(0xFFF8F9FA)),
+                    ? (const Color(0xFFF1F5F9))
+                    : (const Color(0xFFF8F9FA)),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: isSelected
-                      ? (isDark ? accentColor : const Color(0xFF0F172A))
-                      : (isDark ? Colors.white10 : const Color(0xFFE5E7EB)),
+                      ? (const Color(0xFF0F172A))
+                      : (const Color(0xFFE5E7EB)),
                   width: isSelected ? 1.5 : 1,
                 ),
               ),
@@ -1756,15 +1738,15 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                     padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? (isDark ? accentColor.withValues(alpha: 0.28) : const Color(0xFF0F172A))
-                          : accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
+                          ? (const Color(0xFF0F172A))
+                          : accentColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
                       cat['icon'] as IconData,
                       size: 16,
                       color: isSelected
-                          ? (isDark ? accentColor : Colors.white)
+                          ? (Colors.white)
                           : accentColor,
                     ),
                   ),
@@ -1780,9 +1762,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                             fontWeight: isSelected
                                 ? FontWeight.bold
                                 : FontWeight.w600,
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A),
+                            color: const Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -1790,9 +1770,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                           cat['subtitle'] as String,
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 10.5,
-                            color: isDark
-                                ? AppColors.darkTextSecondary
-                                : const Color(0xFF64748B),
+                            color: const Color(0xFF64748B),
                           ),
                         ),
                       ],
@@ -1804,8 +1782,8 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                         : Icons.radio_button_off_rounded,
                     size: 18,
                     color: isSelected
-                        ? (isDark ? accentColor : const Color(0xFF0F172A))
-                        : (isDark ? Colors.white30 : const Color(0xFFCBD5E1)),
+                        ? (const Color(0xFF0F172A))
+                        : (const Color(0xFFCBD5E1)),
                   ),
                 ],
               ),
@@ -1818,16 +1796,16 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
 
   /// 4B. Clean, Unstacked Ticket List View (No Role: User, No Duplicates)
   Widget _buildCleanTicketListView(BuildContext context, AppState appState,
-      List<ServiceTicketModel> tickets, bool isDark) {
+      List<ServiceTicketModel> tickets) {
     if (tickets.isEmpty) {
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : Colors.white,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+            color: const Color(0xFFE5E7EB),
           ),
         ),
         child: Column(
@@ -1835,7 +1813,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
             Icon(
               Icons.receipt_long_outlined,
               size: 44,
-              color: isDark ? Colors.white30 : const Color(0xFF94A3B8),
+              color: const Color(0xFF94A3B8),
             ),
             const SizedBox(height: 12),
             Text(
@@ -1843,7 +1821,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
               style: GoogleFonts.outfit(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white70 : const Color(0xFF0F172A),
+                color: const Color(0xFF0F172A),
               ),
             ),
             const SizedBox(height: 4),
@@ -1852,7 +1830,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
               textAlign: TextAlign.center,
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 12,
-                color: isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B),
+                color: const Color(0xFF64748B),
               ),
             ),
             const SizedBox(height: 16),
@@ -1865,9 +1843,9 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
               icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
               label: const Text("Jadwalkan Servis Sekarang"),
               style: OutlinedButton.styleFrom(
-                foregroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
+                foregroundColor: const Color(0xFF0F172A),
                 side: BorderSide(
-                  color: isDark ? Colors.white54 : const Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -1893,7 +1871,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 style: GoogleFonts.outfit(
                   fontSize: 14.5,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
                 ),
               ),
               const SizedBox(height: 2),
@@ -1901,7 +1879,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 "Pantau jadwal kunjungan teknisi atau konfirmasi selesai saat servis telah rampung.",
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: const Color(0xFF64748B),
                 ),
               ),
             ],
@@ -1916,7 +1894,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
           itemCount: tickets.length,
           itemBuilder: (context, index) {
             final t = tickets[index];
-            return _buildCompactTicketCard(context, appState, t, isDark);
+            return _buildCompactTicketCard(context, appState, t);
           },
         ),
 
@@ -1927,20 +1905,20 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
 
   /// Compact, Clean Ticket Card
   Widget _buildCompactTicketCard(BuildContext context, AppState appState,
-      ServiceTicketModel t, bool isDark) {
+      ServiceTicketModel t) {
     final isDone = t.status == TicketStatus.selesai;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+          color: const Color(0xFFE5E7EB),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -1963,7 +1941,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                     style: GoogleFonts.outfit(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: const Color(0xFF0F172A),
                     ),
                   ),
                 ),
@@ -1972,7 +1950,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                   decoration: BoxDecoration(
-                    color: _statusBgColor(t.status, isDark),
+                    color: _statusBgColor(t.status),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Row(
@@ -1981,7 +1959,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                       Icon(
                         _statusIcon(t.status),
                         size: 11,
-                        color: _statusTextColor(t.status, isDark),
+                        color: _statusTextColor(t.status),
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -1989,7 +1967,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: _statusTextColor(t.status, isDark),
+                          color: _statusTextColor(t.status),
                         ),
                       ),
                     ],
@@ -2012,7 +1990,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                   style: GoogleFonts.outfit(
                     fontSize: 13.5,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: const Color(0xFF0F172A),
                   ),
                 ),
                 const SizedBox(height: 5),
@@ -2031,7 +2009,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? Colors.white70 : const Color(0xFF334155),
+                          color: const Color(0xFF334155),
                         ),
                       ),
                     ),
@@ -2051,7 +2029,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? Colors.white70 : const Color(0xFF475569),
+                        color: const Color(0xFF475569),
                       ),
                     ),
                   ],
@@ -2070,7 +2048,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
-                          color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                          color: const Color(0xFF64748B),
                         ),
                       ),
                     ),
@@ -2086,9 +2064,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
                       fontStyle: FontStyle.italic,
-                      color: isDark
-                          ? AppColors.darkTextSecondary
-                          : const Color(0xFF475569),
+                      color: const Color(0xFF475569),
                     ),
                   ),
                 ],
@@ -2117,12 +2093,10 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF1E293B)
-                        : const Color(0xFFF8F9FA),
+                    color: const Color(0xFFF8F9FA),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: isDark ? Colors.white10 : const Color(0xFFE5E7EB),
+                      color: const Color(0xFFE5E7EB),
                     ),
                   ),
                   child: Row(
@@ -2147,30 +2121,32 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            color: const Color(0xFF0F172A),
                           ),
                         ),
                       ),
 
                       if (t.technicianName != null && t.technicianName!.isNotEmpty) ...[
                         InkWell(
-                          onTap: () => _showContactTechnicianDialog(t),
+                          onTap: () => _contactTechnician(t.technicianPhone),
                           borderRadius: BorderRadius.circular(6),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                              color: const Color(0xFFDCFCE7),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.phone_outlined, size: 12),
+                                const Icon(Icons.chat_rounded, size: 12, color: Color(0xFF15803D)),
                                 const SizedBox(width: 4),
                                 Text(
                                   "Hubungi",
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.bold,
+                                    color: const Color(0xFF15803D),
                                   ),
                                 ),
                               ],
@@ -2214,106 +2190,13 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
     );
   }
 
-  void _showContactTechnicianDialog(ServiceTicketModel ticket) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        return Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white24 : const Color(0xFFE5E7EB),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                "Hubungi Teknisi Resmi",
-                style: GoogleFonts.outfit(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                "${ticket.technicianName} • ${ticket.technicianPhone}",
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12.5,
-                  color: isDark ? Colors.white70 : const Color(0xFF475569),
-                ),
-              ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.chat_bubble_outline_rounded,
-                      color: Colors.green),
-                ),
-                title: const Text("Chat WhatsApp Teknisi"),
-                subtitle: const Text("Koordinasi jadwal kedatangan atau alamat"),
-                onTap: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                          "Membuka chat WhatsApp dengan ${ticket.technicianName}..."),
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white12 : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.phone_forwarded_rounded,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                ),
-                title: const Text("Panggil Telepon Langsung"),
-                subtitle: Text("Hubungi ${ticket.technicianPhone}"),
-                onTap: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                          "Melakukan panggilan suara ke ${ticket.technicianPhone}..."),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildFormSectionHeader({
     required IconData icon,
     required Color iconColor,
     required Color iconBg,
     required String title,
     required String subtitle,
-    required bool isDark,
+    
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2336,7 +2219,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 style: GoogleFonts.outfit(
                   fontSize: 14.5,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
                 ),
               ),
               const SizedBox(height: 1),
@@ -2344,7 +2227,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 subtitle,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11,
-                  color: isDark ? AppColors.darkTextSecondary : const Color(0xFF64748B),
+                  color: const Color(0xFF64748B),
                 ),
               ),
             ],
@@ -2354,7 +2237,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
     );
   }
 
-  Widget _buildInputLabel(String label, bool isDark) {
+  Widget _buildInputLabel(String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 5.0),
       child: Text(
@@ -2362,14 +2245,14 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
         style: GoogleFonts.plusJakartaSans(
           fontWeight: FontWeight.w600,
           fontSize: 11.5,
-          color: isDark ? Colors.white70 : const Color(0xFF334155),
+          color: const Color(0xFF334155),
         ),
       ),
     );
   }
 
   /// Tab ke-3: Menampilkan Penjadwalan Kunjungan Perbaikan Teknisi untuk Klaim Garansi yang telah diverifikasi Admin Pabrik
-  Widget _buildWarrantyVisitsTab(BuildContext context, AppState appState, bool isDark) {
+  Widget _buildWarrantyVisitsTab(BuildContext context, AppState appState) {
     final visits = appState.scheduledWarrantyVisits;
 
     if (visits.isEmpty) {
@@ -2383,7 +2266,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 width: 76,
                 height: 76,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
+                  color: const Color(0xFFEFF6FF),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -2399,7 +2282,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 style: GoogleFonts.outfit(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  color: const Color(0xFF0F172A),
                 ),
               ),
               const SizedBox(height: 8),
@@ -2408,7 +2291,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 textAlign: TextAlign.center,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 12,
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  color: const Color(0xFF64748B),
                   height: 1.45,
                 ),
               ),
@@ -2451,12 +2334,12 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
             margin: const EdgeInsets.only(bottom: 14),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : Colors.white,
+              color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+                  color: Colors.black.withValues(alpha: 0.04),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -2469,33 +2352,41 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.calendar_today_rounded, size: 12, color: Color(0xFF2563EB)),
-                          const SizedBox(width: 5),
-                          Text(
-                            item.friendlyStatus,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF2563EB),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.calendar_today_rounded, size: 12, color: Color(0xFF2563EB)),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                item.friendlyStatus,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF2563EB),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       item.claimNumber,
                       style: GoogleFonts.outfit(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                        color: const Color(0xFF64748B),
                       ),
                     ),
                   ],
@@ -2508,7 +2399,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                   style: GoogleFonts.outfit(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    color: const Color(0xFF0F172A),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -2527,9 +2418,9 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                    color: const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
                     children: [
@@ -2543,7 +2434,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: const Color(0xFF0F172A),
                               ),
                             ),
                           ),
@@ -2559,7 +2450,34 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                               "Teknisi: ${item.technicianName ?? 'Tim Teknisi Garansi Pabrik'}${item.technicianPhone != null && item.technicianPhone!.isNotEmpty ? ' (${item.technicianPhone})' : ''}",
                               style: TextStyle(
                                 fontSize: 11.5,
-                                color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                color: const Color(0xFF475569),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          InkWell(
+                            onTap: () => _contactTechnician(item.technicianPhone),
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFDCFCE7),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.chat_rounded, size: 12, color: Color(0xFF15803D)),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    "Hubungi",
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: const Color(0xFF15803D),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -2579,7 +2497,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 11.5,
-                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                  color: const Color(0xFF64748B),
                                 ),
                               ),
                             ),
@@ -2597,7 +2515,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                     style: TextStyle(
                       fontSize: 11.5,
                       fontStyle: FontStyle.italic,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                      color: const Color(0xFF475569),
                     ),
                   ),
                 ],

@@ -19,7 +19,6 @@ class ProductFilterBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
 
     final commodities = [
       {'id': 'Semua', 'label': 'Semua Komoditas', 'icon': Icons.apps_rounded},
@@ -58,7 +57,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: [
           BoxShadow(
@@ -78,7 +77,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
               width: 44,
               height: 4,
               decoration: BoxDecoration(
-                color: isDark ? Colors.white24 : AppColors.border,
+                color: AppColors.border,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -109,7 +108,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
                     style: GoogleFonts.outfit(
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : AppColors.textPrimary,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ],
@@ -144,7 +143,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // 1. Komoditas (Kopi / Kakao)
-                  _buildSectionTitle("Komoditas Industri", isDark),
+                  _buildSectionTitle("Komoditas Industri"),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -157,7 +156,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
                           size: 15,
                           color: isSelected
                               ? Colors.white
-                              : (isDark ? Colors.white70 : AppColors.textSecondary),
+                              : (AppColors.textSecondary),
                         ),
                         label: Text(c['label'] as String),
                         selected: isSelected,
@@ -167,20 +166,20 @@ class ProductFilterBottomSheet extends StatelessWidget {
                           }
                         },
                         selectedColor: AppColors.secondary,
-                        backgroundColor: isDark ? AppColors.darkCardBg : const Color(0xFFF1F5F9),
+                        backgroundColor: const Color(0xFFF1F5F9),
                         labelStyle: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                           color: isSelected
                               ? Colors.white
-                              : (isDark ? Colors.white : AppColors.textPrimary),
+                              : (AppColors.textPrimary),
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                           side: BorderSide(
                             color: isSelected
                                 ? AppColors.secondary
-                                : (isDark ? Colors.white10 : AppColors.border),
+                                : (AppColors.border),
                           ),
                         ),
                       );
@@ -190,7 +189,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
                   const SizedBox(height: 18),
 
                   // 2. Alur Pengolahan (Hulu / Hilir)
-                  _buildSectionTitle("Alur Proses Pengolahan", isDark),
+                  _buildSectionTitle("Alur Proses Pengolahan"),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -206,20 +205,20 @@ class ProductFilterBottomSheet extends StatelessWidget {
                           }
                         },
                         selectedColor: AppColors.secondary,
-                        backgroundColor: isDark ? AppColors.darkCardBg : const Color(0xFFF1F5F9),
+                        backgroundColor: const Color(0xFFF1F5F9),
                         labelStyle: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                           color: isSelected
                               ? Colors.white
-                              : (isDark ? Colors.white : AppColors.textPrimary),
+                              : (AppColors.textPrimary),
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                           side: BorderSide(
                             color: isSelected
                                 ? AppColors.secondary
-                                : (isDark ? Colors.white10 : AppColors.border),
+                                : (AppColors.border),
                           ),
                         ),
                       );
@@ -235,7 +234,6 @@ class ProductFilterBottomSheet extends StatelessWidget {
                         : (appState.selectedCommodity == 'Kopi'
                             ? "Nama Mesin Kopi"
                             : "Nama / Tipe Mesin"),
-                    isDark,
                     subtitle: isKakaoSelected
                         ? "Kategori mesin kakao difilter langsung berdasarkan nama mesin."
                         : null,
@@ -255,20 +253,20 @@ class ProductFilterBottomSheet extends StatelessWidget {
                           }
                         },
                         selectedColor: AppColors.secondary,
-                        backgroundColor: isDark ? AppColors.darkCardBg : const Color(0xFFF1F5F9),
+                        backgroundColor: const Color(0xFFF1F5F9),
                         labelStyle: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                           color: isSelected
                               ? Colors.white
-                              : (isDark ? Colors.white : AppColors.textPrimary),
+                              : (AppColors.textPrimary),
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                           side: BorderSide(
                             color: isSelected
                                 ? AppColors.secondary
-                                : (isDark ? Colors.white10 : AppColors.border),
+                                : (AppColors.border),
                           ),
                         ),
                       );
@@ -280,7 +278,6 @@ class ProductFilterBottomSheet extends StatelessWidget {
                     const SizedBox(height: 18),
                     _buildSectionTitle(
                       "Model Kapasitas (Khusus Mesin Kopi)",
-                      isDark,
                       subtitle: "1 nama mesin kopi memiliki beberapa varian model kapasitas.",
                     ),
                     const SizedBox(height: 8),
@@ -295,7 +292,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
                             size: 14,
                             color: isSelected
                                 ? Colors.white
-                                : (isDark ? Colors.white70 : AppColors.textSecondary),
+                                : (AppColors.textSecondary),
                           ),
                           label: Text(scale == 'Semua' ? 'Semua Kapasitas' : scale),
                           selected: isSelected,
@@ -306,20 +303,20 @@ class ProductFilterBottomSheet extends StatelessWidget {
                           },
                           selectedColor: AppColors.brandCoffee,
                           backgroundColor:
-                              isDark ? AppColors.darkCardBg : const Color(0xFFF1F5F9),
+                              const Color(0xFFF1F5F9),
                           labelStyle: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
                             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                             color: isSelected
                                 ? Colors.white
-                                : (isDark ? Colors.white : AppColors.textPrimary),
+                                : (AppColors.textPrimary),
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                             side: BorderSide(
                               color: isSelected
                                   ? AppColors.brandCoffee
-                                  : (isDark ? Colors.white10 : AppColors.border),
+                                  : (AppColors.border),
                             ),
                           ),
                         );
@@ -330,7 +327,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
                   const SizedBox(height: 18),
 
                   // 5. Sumber Daya Listrik
-                  _buildSectionTitle("Sumber Daya Mesin", isDark),
+                  _buildSectionTitle("Sumber Daya Mesin"),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -343,7 +340,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
                           size: 15,
                           color: isSelected
                               ? Colors.white
-                              : (isDark ? Colors.white70 : AppColors.textSecondary),
+                              : (AppColors.textSecondary),
                         ),
                         label: Text(power),
                         selected: isSelected,
@@ -353,20 +350,20 @@ class ProductFilterBottomSheet extends StatelessWidget {
                           }
                         },
                         selectedColor: AppColors.secondary,
-                        backgroundColor: isDark ? AppColors.darkCardBg : const Color(0xFFF1F5F9),
+                        backgroundColor: const Color(0xFFF1F5F9),
                         labelStyle: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                           color: isSelected
                               ? Colors.white
-                              : (isDark ? Colors.white : AppColors.textPrimary),
+                              : (AppColors.textPrimary),
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                           side: BorderSide(
                             color: isSelected
                                 ? AppColors.secondary
-                                : (isDark ? Colors.white10 : AppColors.border),
+                                : (AppColors.border),
                           ),
                         ),
                       );
@@ -376,7 +373,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
                   const SizedBox(height: 18),
 
                   // 6. Urutkan
-                  _buildSectionTitle("Urutkan Berdasarkan", isDark),
+                  _buildSectionTitle("Urutkan Berdasarkan"),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -389,7 +386,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
                           size: 15,
                           color: isSelected
                               ? Colors.white
-                              : (isDark ? Colors.white70 : AppColors.textSecondary),
+                              : (AppColors.textSecondary),
                         ),
                         label: Text(opt['label'] as String),
                         selected: isSelected,
@@ -399,20 +396,20 @@ class ProductFilterBottomSheet extends StatelessWidget {
                           }
                         },
                         selectedColor: AppColors.secondary,
-                        backgroundColor: isDark ? AppColors.darkCardBg : const Color(0xFFF1F5F9),
+                        backgroundColor: const Color(0xFFF1F5F9),
                         labelStyle: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                           color: isSelected
                               ? Colors.white
-                              : (isDark ? Colors.white : AppColors.textPrimary),
+                              : (AppColors.textPrimary),
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                           side: BorderSide(
                             color: isSelected
                                 ? AppColors.secondary
-                                : (isDark ? Colors.white10 : AppColors.border),
+                                : (AppColors.border),
                           ),
                         ),
                       );
@@ -455,7 +452,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionTitle(String title, bool isDark, {String? subtitle}) {
+  Widget _buildSectionTitle(String title, {String? subtitle}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -464,7 +461,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
           style: GoogleFonts.outfit(
             fontSize: 13.5,
             fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : AppColors.textPrimary,
+            color: AppColors.textPrimary,
           ),
         ),
         if (subtitle != null) ...[
@@ -473,7 +470,7 @@ class ProductFilterBottomSheet extends StatelessWidget {
             subtitle,
             style: GoogleFonts.plusJakartaSans(
               fontSize: 11,
-              color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
+              color: AppColors.textMuted,
             ),
           ),
         ],

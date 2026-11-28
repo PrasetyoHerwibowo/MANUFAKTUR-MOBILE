@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
+
 import '../../../core/models/product_model.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../providers/app_state.dart';
 import '../../../widgets/pdf_preview_dialog.dart';
 import '../../../widgets/video_player_mock.dart';
 import '../order/po_form_screen.dart';
@@ -20,7 +19,6 @@ class ProductDetailScreen extends StatefulWidget {
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int _selectedModelIndex = 0;
-  bool _isSaved = false;
 
   String _formatCurrency(double amount) {
     return "Rp ${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}";
@@ -28,11 +26,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
     final p = widget.product;
     final hasModels = p.capacityModels.isNotEmpty;
-    final selectedModel = hasModels ? p.capacityModels[_selectedModelIndex] : null;
+    final selectedModel = hasModels
+        ? p.capacityModels[_selectedModelIndex]
+        : null;
     final activePrice = selectedModel != null ? selectedModel.price : p.price;
     final formattedPrice = _formatCurrency(activePrice);
 
@@ -50,7 +48,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         : p.specifications;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : Colors.white,
+      backgroundColor: Colors.white,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
@@ -58,85 +56,32 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           SliverAppBar(
             expandedHeight: 280,
             pinned: true,
-            backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
+            backgroundColor: Colors.white,
             elevation: 0,
             leading: Padding(
               padding: const EdgeInsets.all(8.0),
               child: CircleAvatar(
-                backgroundColor: isDark ? Colors.black54 : Colors.white.withValues(alpha: 0.9),
+                backgroundColor: Colors.white.withValues(alpha: 0.9),
                 child: IconButton(
                   icon: Icon(
                     Icons.arrow_back_rounded,
-                    color: isDark ? Colors.white : AppColors.textPrimary,
+                    color: AppColors.textPrimary,
                     size: 20,
                   ),
                   onPressed: () => Navigator.pop(context),
                 ),
               ),
             ),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8.0),
-                child: CircleAvatar(
-                  backgroundColor: isDark ? Colors.black54 : Colors.white.withValues(alpha: 0.9),
-                  child: IconButton(
-                    icon: Icon(
-                      _isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                      color: _isSaved ? AppColors.secondary : (isDark ? Colors.white : AppColors.textPrimary),
-                      size: 20,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _isSaved = !_isSaved;
-                      });
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            _isSaved
-                                ? "Mesin disimpan ke daftar simpanan."
-                                : "Mesin dihapus dari daftar simpanan.",
-                          ),
-                          duration: const Duration(seconds: 1),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 12.0),
-                child: CircleAvatar(
-                  backgroundColor: isDark ? Colors.black54 : Colors.white.withValues(alpha: 0.9),
-                  child: IconButton(
-                    icon: Icon(
-                      Icons.share_outlined,
-                      color: isDark ? Colors.white : AppColors.textPrimary,
-                      size: 19,
-                    ),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text("Tautan spesifikasi ${p.name} disalin."),
-                          duration: const Duration(seconds: 2),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ],
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                color: const Color(0xFFF8FAFC),
                 child: Image.network(
                   p.imageUrl,
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) => Center(
                     child: Icon(
                       Icons.precision_manufacturing_rounded,
-                      color: isDark ? Colors.white24 : Colors.black26,
+                      color: Colors.black26,
                       size: 72,
                     ),
                   ),
@@ -152,16 +97,21 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // A. Category Pill & Stock Status Row (Web Aligned)
+                  // A. Category Pill (Web Aligned)
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
-                          color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant, // Zinc 100
-                          borderRadius: BorderRadius.circular(999), // Web Pill Shape
+                          color: AppColors.surfaceVariant, // Zinc 100
+                          borderRadius: BorderRadius.circular(
+                            999,
+                          ), // Web Pill Shape
                           border: Border.all(
-                            color: isDark ? AppColors.darkBorder : AppColors.border,
+                            color: AppColors.border,
                             width: 0.8,
                           ),
                         ),
@@ -171,42 +121,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.6,
-                            color: isDark ? Colors.white : AppColors.textPrimary,
+                            color: AppColors.textPrimary,
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: isDark ? AppColors.darkBorder : AppColors.border,
-                            width: 0.8,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 5,
-                              height: 5,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Color(0xFF10B981), // Emerald active dot
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              p.stockStatus,
-                              style: GoogleFonts.inter(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
                         ),
                       ),
                     ],
@@ -220,7 +136,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 21,
                       fontWeight: FontWeight.w800,
-                      color: isDark ? Colors.white : AppColors.textPrimary,
+                      color: AppColors.textPrimary,
                       letterSpacing: -0.4,
                       height: 1.25,
                     ),
@@ -254,16 +170,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.5,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
                         decoration: BoxDecoration(
-                          color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
+                          color: AppColors.surfaceVariant,
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
-                            color: isDark ? AppColors.darkBorder : AppColors.border,
+                            color: AppColors.border,
                             width: 0.8,
                           ),
                         ),
@@ -272,7 +191,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           style: GoogleFonts.inter(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ),
@@ -308,12 +227,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant, // Zinc 100
+                        color: AppColors.surfaceVariant, // Zinc 100
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isDark ? AppColors.darkBorder : AppColors.border,
-                          width: 1,
-                        ),
+                        border: Border.all(color: AppColors.border, width: 1),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,7 +239,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               Icon(
                                 Icons.settings_suggest_rounded,
                                 size: 15,
-                                color: isDark ? Colors.white70 : AppColors.textMuted,
+                                color: AppColors.textMuted,
                               ),
                               const SizedBox(width: 6),
                               Text(
@@ -344,7 +260,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               fontSize: 12,
                               fontWeight: FontWeight.w400,
                               height: 1.55,
-                              color: isDark ? const Color(0xFFD4D4D8) : const Color(0xFF3F3F46),
+                              color: const Color(0xFF3F3F46),
                             ),
                           ),
                         ],
@@ -361,7 +277,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.2,
-                        color: isDark ? Colors.white : AppColors.textPrimary,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -376,23 +292,27 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             "${model.shortLabel} (${_formatCurrency(model.price)})",
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11.5,
-                              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                              fontWeight: isSelected
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
                               color: isSelected
-                                  ? (isDark ? AppColors.primary : Colors.white)
-                                  : (isDark ? AppColors.darkTextSecondary : AppColors.textSecondary),
+                                  ? (Colors.white)
+                                  : (AppColors.textSecondary),
                             ),
                           ),
                           selected: isSelected,
-                          selectedColor: isDark ? Colors.white : AppColors.primary,
-                          backgroundColor: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
+                          selectedColor: AppColors.primary,
+                          backgroundColor: AppColors.surfaceVariant,
                           side: BorderSide(
                             color: isSelected
-                                ? (isDark ? Colors.white : AppColors.primary)
-                                : (isDark ? AppColors.darkBorder : AppColors.border),
+                                ? (AppColors.primary)
+                                : (AppColors.border),
                             width: 1,
                           ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999), // Pill shape
+                            borderRadius: BorderRadius.circular(
+                              999,
+                            ), // Pill shape
                           ),
                           onSelected: (_) {
                             setState(() {
@@ -411,7 +331,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       Icon(
                         Icons.fact_check_outlined,
                         size: 16,
-                        color: isDark ? Colors.white70 : AppColors.textPrimary,
+                        color: AppColors.textPrimary,
                       ),
                       const SizedBox(width: 7),
                       Text(
@@ -420,13 +340,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.2,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  _buildCleanSpecsTable(activeSpec, isDark),
+                  _buildCleanSpecsTable(activeSpec),
 
                   // I. Description & Advantages Section (Web Aligned)
                   if (p.description.isNotEmpty) ...[
@@ -436,7 +356,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         Icon(
                           Icons.article_outlined,
                           size: 16,
-                          color: isDark ? Colors.white70 : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                         const SizedBox(width: 7),
                         Text(
@@ -445,7 +365,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.2,
-                            color: isDark ? Colors.white : AppColors.textPrimary,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                       ],
@@ -455,19 +375,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkSurface : Colors.white,
+                        color: Colors.white,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isDark ? AppColors.darkBorder : AppColors.border,
-                          width: 1,
-                        ),
+                        border: Border.all(color: AppColors.border, width: 1),
                       ),
                       child: Text(
                         p.description,
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           height: 1.6,
-                          color: isDark ? const Color(0xFFD4D4D8) : const Color(0xFF3F3F46),
+                          color: const Color(0xFF3F3F46),
                         ),
                       ),
                     ),
@@ -493,25 +410,37 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                     'productName': p.name,
                                     'modelCode': p.modelCodeDisplay,
                                     'capacity': activeSpec.kapasitas,
+                                    'power': activeSpec.dayaListrik,
+                                    'powerSource': activeSpec.sumberListrik,
+                                    'dimension': activeSpec.dimensi,
+                                    'weight': activeSpec.berat,
+                                    'material': activeSpec.materialBoiler,
                                   },
                                 ),
                               );
                             },
                             borderRadius: BorderRadius.circular(999),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 10,
+                                horizontal: 12,
+                              ),
                               decoration: BoxDecoration(
-                                color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
+                                color: AppColors.surfaceVariant,
                                 borderRadius: BorderRadius.circular(999),
                                 border: Border.all(
-                                  color: isDark ? AppColors.darkBorder : AppColors.border,
+                                  color: AppColors.border,
                                   width: 1,
                                 ),
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const Icon(Icons.picture_as_pdf_outlined, size: 16, color: Color(0xFFEF4444)),
+                                  const Icon(
+                                    Icons.picture_as_pdf_outlined,
+                                    size: 16,
+                                    color: Color(0xFFEF4444),
+                                  ),
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
@@ -521,7 +450,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
-                                        color: isDark ? Colors.white : AppColors.textPrimary,
+                                        color: AppColors.textPrimary,
                                       ),
                                     ),
                                   ),
@@ -549,12 +478,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             },
                             borderRadius: BorderRadius.circular(999),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 10,
+                                horizontal: 12,
+                              ),
                               decoration: BoxDecoration(
-                                color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
+                                color: AppColors.surfaceVariant,
                                 borderRadius: BorderRadius.circular(999),
                                 border: Border.all(
-                                  color: isDark ? AppColors.darkBorder : AppColors.border,
+                                  color: AppColors.border,
                                   width: 1,
                                 ),
                               ),
@@ -564,7 +496,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                   Icon(
                                     Icons.play_circle_outline_rounded,
                                     size: 16,
-                                    color: isDark ? Colors.white : AppColors.primary,
+                                    color: AppColors.primary,
                                   ),
                                   const SizedBox(width: 6),
                                   Flexible(
@@ -575,7 +507,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
-                                        color: isDark ? Colors.white : AppColors.textPrimary,
+                                        color: AppColors.textPrimary,
                                       ),
                                     ),
                                   ),
@@ -599,16 +531,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       // 3. Fixed Bottom Action Bar (Zinc Monochrome Inverted Pill CTA)
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : Colors.white,
-          border: Border(
-            top: BorderSide(
-              color: isDark ? AppColors.darkBorder : AppColors.border,
-              width: 1,
-            ),
-          ),
+          color: Colors.white,
+          border: Border(top: BorderSide(color: AppColors.border, width: 1)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, -3),
             ),
@@ -650,16 +577,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => RfqCustomOrderScreen(baseProduct: activeProduct),
+                          builder: (context) =>
+                              RfqCustomOrderScreen(baseProduct: activeProduct),
                         ),
                       );
                     },
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 13),
-                      side: BorderSide(
-                        color: isDark ? AppColors.darkBorder : AppColors.border,
-                        width: 1.2,
-                      ),
+                      side: BorderSide(color: AppColors.border, width: 1.2),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(999), // Pill Shape
                       ),
@@ -669,7 +594,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       style: GoogleFonts.plusJakartaSans(
                         fontWeight: FontWeight.w700,
                         fontSize: 12.5,
-                        color: isDark ? Colors.white : AppColors.textPrimary,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                   ),
@@ -707,13 +632,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => PoFormScreen(product: activeProduct),
+                          builder: (context) =>
+                              PoFormScreen(product: activeProduct),
                         ),
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isDark ? Colors.white : AppColors.primary, // Zinc 950
-                      foregroundColor: isDark ? AppColors.primary : Colors.white,
+                      backgroundColor: AppColors.primary, // Zinc 950
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(999), // Pill Shape
@@ -739,7 +665,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   // ================= CLEAN SPECIFICATIONS TABLE (ZERO DUPLICATION) =================
-  Widget _buildCleanSpecsTable(TechnicalSpec spec, bool isDark) {
+  Widget _buildCleanSpecsTable(TechnicalSpec spec) {
     final rawItems = [
       {'label': 'Tipe Mesin', 'val': spec.tipe},
       {'label': 'Kapasitas Produksi', 'val': spec.kapasitas},
@@ -759,12 +685,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant, // Zinc 100
+        color: AppColors.surfaceVariant, // Zinc 100
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? AppColors.darkBorder : AppColors.border,
-          width: 1,
-        ),
+        border: Border.all(color: AppColors.border, width: 1),
       ),
       child: Column(
         children: List.generate(items.length, (idx) {
@@ -777,7 +700,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ? null
                   : Border(
                       bottom: BorderSide(
-                        color: isDark ? AppColors.darkBorder : AppColors.border.withValues(alpha: 0.6),
+                        color: AppColors.border.withValues(alpha: 0.6),
                         width: 0.8,
                       ),
                     ),
@@ -791,7 +714,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     style: GoogleFonts.inter(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
-                      color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
+                      color: AppColors.textMuted,
                     ),
                   ),
                 ),
@@ -804,7 +727,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : AppColors.textPrimary,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ),
@@ -816,4 +739,3 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 }
-

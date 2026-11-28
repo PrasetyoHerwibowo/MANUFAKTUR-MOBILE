@@ -125,11 +125,10 @@ class _LoginScreenState extends State<LoginScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (modalCtx) {
-        final isDark = appState.isDarkMode;
         return Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkCardBg : Colors.white,
+            color: Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
@@ -141,7 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : AppColors.border,
+                    color: AppColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -160,18 +159,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           style: GoogleFonts.outfit(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: isDark
-                                ? Colors.white
-                                : AppColors.textPrimary,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         Text(
                           "Lanjutkan ke aplikasi Manufaktur",
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
-                            color: isDark
-                                ? AppColors.darkTextSecondary
-                                : AppColors.textSecondary,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],
@@ -180,7 +175,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              Divider(color: isDark ? Colors.white12 : AppColors.border),
+              Divider(color: AppColors.border),
               const SizedBox(height: 8),
 
               ...googleAccounts.map((acc) {
@@ -198,12 +193,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? AppColors.darkSurface
-                            : AppColors.surfaceVariant,
+                        color: AppColors.surfaceVariant,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: isDark ? Colors.white10 : AppColors.border,
+                          color: AppColors.border,
                         ),
                       ),
                       child: Row(
@@ -229,18 +222,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                   style: GoogleFonts.plusJakartaSans(
                                     fontWeight: FontWeight.w600,
                                     fontSize: 13,
-                                    color: isDark
-                                        ? Colors.white
-                                        : AppColors.textPrimary,
+                                    color: AppColors.textPrimary,
                                   ),
                                 ),
                                 Text(
                                   acc['email']!,
                                   style: GoogleFonts.plusJakartaSans(
                                     fontSize: 11.5,
-                                    color: isDark
-                                        ? AppColors.darkTextSecondary
-                                        : AppColors.textSecondary,
+                                    color: AppColors.textSecondary,
                                   ),
                                 ),
                               ],
@@ -413,10 +402,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -424,23 +412,11 @@ class _LoginScreenState extends State<LoginScreen> {
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_rounded,
-            color: isDark ? Colors.white : AppColors.textPrimary,
+            color: AppColors.textPrimary,
           ),
           tooltip: "Kembali",
           onPressed: () => Navigator.pop(context),
         ),
-        actions: [
-          IconButton(
-            icon: Icon(
-              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              color: isDark ? Colors.white70 : AppColors.textSecondary,
-              size: 20,
-            ),
-            tooltip: "Ganti Tema",
-            onPressed: () => appState.toggleTheme(),
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
       body: SafeArea(
         child: Center(
@@ -456,9 +432,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.darkSurface
-                        : const Color(0xFFFEE2E2),
+                    color: const Color(0xFFFEE2E2),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: const Center(
@@ -477,7 +451,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: GoogleFonts.outfit(
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : AppColors.textPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -485,9 +459,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   "Masuk untuk melanjutkan ke akun Anda",
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 13,
-                    color: isDark
-                        ? AppColors.darkTextSecondary
-                        : AppColors.textSecondary,
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 28),
@@ -496,10 +468,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkCardBg : Colors.white,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isDark ? Colors.white10 : AppColors.border,
+                      color: AppColors.border,
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -518,7 +490,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -526,7 +498,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
                         style: TextStyle(
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                         decoration: const InputDecoration(
                           prefixIcon: Icon(
@@ -544,7 +516,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: GoogleFonts.plusJakartaSans(
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -552,7 +524,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         controller: _passwordController,
                         obscureText: _obscurePassword,
                         style: TextStyle(
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                         decoration: InputDecoration(
                           prefixIcon: const Icon(
@@ -604,9 +576,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 "Ingat Saya",
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 12,
-                                  color: isDark
-                                      ? AppColors.darkTextSecondary
-                                      : AppColors.textSecondary,
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
                             ],
@@ -681,7 +651,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           Expanded(
                             child: Divider(
-                              color: isDark ? Colors.white12 : AppColors.border,
+                              color: AppColors.border,
                             ),
                           ),
                           Padding(
@@ -691,15 +661,13 @@ class _LoginScreenState extends State<LoginScreen> {
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
-                                color: isDark
-                                    ? AppColors.darkTextSecondary
-                                    : AppColors.textMuted,
+                                color: AppColors.textMuted,
                               ),
                             ),
                           ),
                           Expanded(
                             child: Divider(
-                              color: isDark ? Colors.white12 : AppColors.border,
+                              color: AppColors.border,
                             ),
                           ),
                         ],
@@ -715,12 +683,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           width: double.infinity,
                           height: 48,
                           decoration: BoxDecoration(
-                            color: isDark
-                                ? AppColors.darkSurface
-                                : Colors.white,
+                            color: Colors.white,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: isDark ? Colors.white12 : AppColors.border,
+                              color: AppColors.border,
                             ),
                             boxShadow: [
                               BoxShadow(
@@ -740,9 +706,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? Colors.white
-                                      : AppColors.textPrimary,
+                                  color: AppColors.textPrimary,
                                 ),
                               ),
                             ],
@@ -761,9 +725,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Text(
                       "Belum memiliki akun? ",
                       style: GoogleFonts.plusJakartaSans(
-                        color: isDark
-                            ? AppColors.darkTextSecondary
-                            : AppColors.textSecondary,
+                        color: AppColors.textSecondary,
                         fontSize: 13,
                       ),
                     ),

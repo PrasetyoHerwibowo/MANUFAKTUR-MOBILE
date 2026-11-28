@@ -24,7 +24,12 @@ class UploadResult {
     this.needsRestartWarning = false,
   });
 
+  bool get isVideo => fileName.toLowerCase().endsWith('.mp4');
+
+  bool get isPdf => fileName.toLowerCase().endsWith('.pdf');
+
   bool get isImage {
+    if (isVideo || isPdf) return false;
     final lower = fileName.toLowerCase();
     return lower.endsWith('.jpg') ||
         lower.endsWith('.jpeg') ||
@@ -270,7 +275,9 @@ class FilePickerHelper {
     }
   }
 
-  /// Pick image from gallery / photos (Strict JPG, JPEG, PNG - NO SVG & NO VIDEO)
+  /// Pick image from gallery / photos.
+  /// When [allowVideo] is true, delegates to FilePicker so MP4 can also be selected.
+  /// When [allowVideo] is false, strictly limits to JPG/JPEG/PNG only.
   static Future<UploadResult?> pickImageFromGallery({
     BuildContext? context,
     int? imageQuality = 85,
@@ -279,6 +286,17 @@ class FilePickerHelper {
     int maxSizeBytes = 5 * 1024 * 1024,
     bool allowVideo = false,
   }) async {
+    // When video is allowed, use FilePicker so the user can pick MP4 from gallery
+    if (allowVideo) {
+      return pickDocumentFile(
+        context: context,
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'mp4'],
+        maxSizeBytes: maxSizeBytes,
+        allowVideo: true,
+      );
+    }
+
+    // Standard image-only gallery pick (JPG/PNG, strictly no video)
     try {
       final XFile? image = await _imagePicker.pickImage(
         source: ImageSource.gallery,
@@ -294,10 +312,7 @@ class FilePickerHelper {
           ? image.name
           : "Galeri_${DateTime.now().millisecondsSinceEpoch}.jpg";
 
-      final error = allowVideo
-          ? validateWarrantyMediaBytes(bytes, name, maxSizeBytes: maxSizeBytes)
-          : validateImageBytes(bytes, name, maxSizeBytes: maxSizeBytes);
-
+      final error = validateImageBytes(bytes, name, maxSizeBytes: maxSizeBytes);
       if (error != null) {
         if (context != null && context.mounted) {
           showErrorSnackBar(context, error);
@@ -440,19 +455,19 @@ class FilePickerHelper {
     String subtitle = 'Pilih metode unggah bukti transfer atau dokumen teknis',
     bool isRfq = false,
     bool isService = false,
-    bool isDark = false,
+    
     Color brandColor = const Color(0xFFC07F42),
     List<String>? allowedExtensions,
     int maxSizeBytes = 5 * 1024 * 1024,
     bool allowVideo = false,
     bool allowPdf = true,
   }) async {
-    final bgColor = isDark ? const Color(0xFF111827) : Colors.white;
-    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final bgColor = Colors.white;
+    final textColor = const Color(0xFF0F172A);
     final subtextColor =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderColor = isDark ? Colors.white10 : const Color(0xFFE2E8F0);
-    final itemBg = isDark ? const Color(0xFF1F2937) : const Color(0xFFF8FAFC);
+        const Color(0xFF64748B);
+    final borderColor = const Color(0xFFE2E8F0);
+    final itemBg = const Color(0xFFF8FAFC);
 
     final bool canShowPdf = allowPdf &&
         (allowedExtensions == null ||
@@ -478,7 +493,7 @@ class FilePickerHelper {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
+                    color: const Color(0xFFCBD5E1),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -590,10 +605,10 @@ class FilePickerHelper {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 decoration: BoxDecoration(
                   color:
-                      isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                      const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                    color: const Color(0xFFE2E8F0),
                   ),
                 ),
                 child: Row(
@@ -601,9 +616,7 @@ class FilePickerHelper {
                     Icon(
                       Icons.verified_user_outlined,
                       size: 16,
-                      color: isDark
-                          ? const Color(0xFF38BDF8)
-                          : const Color(0xFF0284C7),
+                      color: const Color(0xFF0284C7),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -632,31 +645,78 @@ class FilePickerHelper {
     if (selectedSource == null) return null;
 
     UploadResult? picked;
-    switch (selectedSource) {
-      case UploadSourceType.camera:
-        picked = await pickImageFromCamera(
-          context: context,
-          maxSizeBytes: maxSizeBytes,
-        );
-        break;
-      case UploadSourceType.gallery:
-        picked = await pickImageFromGallery(
-          context: context,
-          maxSizeBytes: maxSizeBytes,
-          allowVideo: allowVideo,
-        );
-        break;
-      case UploadSourceType.document:
-        if (!canShowPdf) return null;
-        final docExtensions =
-            allowedExtensions ?? (allowVideo ? ['jpg', 'jpeg', 'png', 'mp4'] : ['pdf']);
-        picked = await pickDocumentFile(
-          context: context,
-          allowedExtensions: docExtensions,
-          maxSizeBytes: maxSizeBytes,
-          allowVideo: allowVideo,
-        );
-        break;
+    if (selectedSource == UploadSourceType.document && !canShowPdf) return null;
+
+    // Logic loading universal: tampil selama berkas dipilih, dibaca, dan divalidasi.
+    final navigator = Navigator.of(context, rootNavigator: true);
+    var loadingOpen = true;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      useRootNavigator: true,
+      barrierColor: Colors.black38,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                ),
+                const SizedBox(width: 14),
+                Text(
+                  'Memproses berkas...',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF0F172A),
+                    decoration: TextDecoration.none,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ).whenComplete(() => loadingOpen = false);
+
+    try {
+      switch (selectedSource) {
+        case UploadSourceType.camera:
+          picked = await pickImageFromCamera(
+            context: context,
+            maxSizeBytes: maxSizeBytes,
+          );
+          break;
+        case UploadSourceType.gallery:
+          picked = await pickImageFromGallery(
+            context: context,
+            maxSizeBytes: maxSizeBytes,
+            allowVideo: allowVideo,
+          );
+          break;
+        case UploadSourceType.document:
+          final docExtensions =
+              allowedExtensions ?? (allowVideo ? ['jpg', 'jpeg', 'png', 'mp4'] : ['pdf']);
+          picked = await pickDocumentFile(
+            context: context,
+            allowedExtensions: docExtensions,
+            maxSizeBytes: maxSizeBytes,
+            allowVideo: allowVideo,
+          );
+          break;
+      }
+    } finally {
+      if (loadingOpen) navigator.pop();
     }
 
     if (picked != null && context.mounted) {
@@ -810,16 +870,16 @@ class FilePickerHelper {
     UploadResult? uploadResult,
     String? filePath,
     Uint8List? fileBytes,
-    bool isDark = false,
+    
     Color brandColor = const Color(0xFFC07F42),
   }) {
-    final bgColor = isDark ? const Color(0xFF18181B) : Colors.white;
-    final textColor = isDark ? const Color(0xFFFAFAFA) : const Color(0xFF09090B);
+    final bgColor = Colors.white;
+    final textColor = const Color(0xFF09090B);
     final subtextColor =
-        isDark ? const Color(0xFFA1A1AA) : const Color(0xFF71717A);
-    final borderColor = isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7);
+        const Color(0xFF71717A);
+    final borderColor = const Color(0xFFE4E4E7);
     final cardInnerBg =
-        isDark ? const Color(0xFF09090B) : const Color(0xFFFAFAFA);
+        const Color(0xFFFAFAFA);
 
     final isBca = bankAccount.contains('BCA');
     final bankName = isBca ? 'BANK BCA CORPORATE' : 'BANK MANDIRI';
@@ -861,12 +921,10 @@ class FilePickerHelper {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF27272A)
-                            : const Color(0xFFF4F4F5),
+                        color: const Color(0xFFF4F4F5),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: isDark ? Colors.white12 : const Color(0xFFE4E4E7),
+                          color: const Color(0xFFE4E4E7),
                           width: 0.8,
                         ),
                       ),
@@ -929,7 +987,7 @@ class FilePickerHelper {
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
-                      color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+                      color: const Color(0xFFF4F4F5),
                       border: Border.all(color: borderColor),
                     ),
                     clipBehavior: Clip.antiAlias,
@@ -950,7 +1008,7 @@ class FilePickerHelper {
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
-                      color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F5),
+                      color: const Color(0xFFF4F4F5),
                       border: Border.all(color: borderColor),
                     ),
                     child: Row(
@@ -995,9 +1053,9 @@ class FilePickerHelper {
                     onPressed: () => Navigator.pop(ctx),
                     style: ElevatedButton.styleFrom(
                       backgroundColor:
-                          isDark ? Colors.white : const Color(0xFF09090B),
+                          const Color(0xFF09090B),
                       foregroundColor:
-                          isDark ? const Color(0xFF09090B) : Colors.white,
+                          Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(999),

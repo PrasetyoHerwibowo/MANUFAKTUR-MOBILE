@@ -50,14 +50,6 @@ class AppColors {
   static const Color info = Color(0xFF0284C7); // Sky 600
   static const Color error = Color(0xFFDC2626); // Red 600
 
-  // Dark Mode Palette (Zinc Dark Matrix)
-  static const Color darkBackground = Color(0xFF09090B); // Zinc 950
-  static const Color darkSurface = Color(0xFF121215);
-  static const Color darkCardBg = Color(0xFF18181B); // Zinc 900
-  static const Color darkTextPrimary = Color(0xFFF4F4F5); // Zinc 100
-  static const Color darkTextSecondary = Color(0xFFA1A1AA); // Zinc 400
-  static const Color darkBorder = Color(0xFF27272A); // Zinc 800
-
   // Borders & Dividers
   static const Color border = Color(0xFFE4E4E7); // Zinc 200 Hairline Border
   static const Color divider = Color(0xFFE4E4E7);

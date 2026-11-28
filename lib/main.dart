@@ -25,8 +25,6 @@ class ManufakturApp extends StatelessWidget {
           title: 'PT Manufactur Dynamic Indonesia',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          themeMode: appState.themeMode,
           home: const UserMainLayout(),
         );
       },

@@ -146,17 +146,16 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: isDark ? Colors.white : AppColors.textPrimary,
+            color: AppColors.textPrimary,
             size: 20,
           ),
           onPressed: () => Navigator.pop(context),
@@ -166,7 +165,7 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
           style: GoogleFonts.outfit(
             fontWeight: FontWeight.bold,
             fontSize: 17,
-            color: isDark ? Colors.white : AppColors.textPrimary,
+            color: AppColors.textPrimary,
           ),
         ),
       ),
@@ -184,7 +183,7 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
                   width: 76,
                   height: 76,
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkSurface : const Color(0xFFFEE2E2),
+                    color: const Color(0xFFFEE2E2),
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: AppColors.secondary.withValues(alpha: 0.3),
@@ -205,7 +204,7 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
                   style: GoogleFonts.outfit(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : AppColors.textPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -215,7 +214,7 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
                   textAlign: TextAlign.center,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 13,
-                    color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                    color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -224,10 +223,10 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
+                    color: AppColors.surfaceVariant,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isDark ? Colors.white12 : AppColors.border,
+                      color: AppColors.border,
                     ),
                   ),
                   child: Row(
@@ -240,7 +239,7 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 12.5,
                           fontWeight: FontWeight.bold,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ],
@@ -252,10 +251,10 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkCardBg : Colors.white,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isDark ? Colors.white12 : AppColors.border,
+                      color: AppColors.border,
                     ),
                     boxShadow: [
                       BoxShadow(
@@ -291,7 +290,7 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
                           fontSize: 24,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 6,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
+                          color: AppColors.textPrimary,
                         ),
                         decoration: InputDecoration(
                           counterText: "",
@@ -299,14 +298,14 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
                           hintStyle: GoogleFonts.sourceCodePro(
                             fontSize: 22,
                             letterSpacing: 6,
-                            color: isDark ? Colors.white24 : AppColors.textMuted,
+                            color: AppColors.textMuted,
                           ),
                           filled: true,
-                          fillColor: isDark ? AppColors.darkSurface : const Color(0xFFF1F5F9),
+                          fillColor: const Color(0xFFF1F5F9),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
                             borderSide: BorderSide(
-                              color: isDark ? Colors.white12 : AppColors.border,
+                              color: AppColors.border,
                             ),
                           ),
                           focusedBorder: OutlineInputBorder(
@@ -327,7 +326,7 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
                           Icon(
                             Icons.info_outline,
                             size: 13,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
+                            color: AppColors.textMuted,
                           ),
                           const SizedBox(width: 5),
                           Flexible(
@@ -335,7 +334,7 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
                               "Periksa inbox atau spam email Anda (berlaku 15 menit)",
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 11,
-                                color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
+                                color: AppColors.textMuted,
                               ),
                             ),
                           ),
@@ -389,7 +388,7 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
                       "Tidak menerima email? ",
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 12.5,
-                        color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                     if (_countdown > 0)

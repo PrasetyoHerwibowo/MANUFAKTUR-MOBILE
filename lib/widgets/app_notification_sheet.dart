@@ -33,18 +33,15 @@ class NotificationSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
     final notifications = appState.notifications;
     final unreadCount = appState.unreadNotificationsCount;
 
-    final bgColor = isDark ? AppColors.darkSurface : Colors.white;
-    final titleColor = isDark ? AppColors.darkTextPrimary : AppColors.textPrimary;
+    final bgColor = Colors.white;
+    final titleColor = AppColors.textPrimary;
     final subtitleColor =
-        isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
-    final dividerColor = isDark ? Colors.white10 : AppColors.border;
-    final unreadTileBg = isDark
-        ? AppColors.secondary.withValues(alpha: 0.10)
-        : AppColors.secondary.withValues(alpha: 0.05);
+        AppColors.textSecondary;
+    final dividerColor = AppColors.border;
+    final unreadTileBg = AppColors.secondary.withValues(alpha: 0.05);
 
     return Container(
       constraints: BoxConstraints(
@@ -53,9 +50,7 @@ class NotificationSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: isDark
-            ? const Border(top: BorderSide(color: Colors.white12, width: 1))
-            : null,
+        border: null,
       ),
       child: SafeArea(
         top: false,
@@ -72,7 +67,7 @@ class NotificationSheet extends StatelessWidget {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white24 : const Color(0xFFCBD5E1),
+                    color: const Color(0xFFCBD5E1),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -88,7 +83,7 @@ class NotificationSheet extends StatelessWidget {
                         padding: const EdgeInsets.all(7),
                         decoration: BoxDecoration(
                           color: AppColors.secondary
-                              .withValues(alpha: isDark ? 0.2 : 0.1),
+                              .withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Icon(
@@ -157,7 +152,7 @@ class NotificationSheet extends StatelessWidget {
                       "Semua Terbaca",
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11.5,
-                        color: isDark ? Colors.white38 : AppColors.textMuted,
+                        color: AppColors.textMuted,
                       ),
                     ),
                 ],
@@ -178,9 +173,7 @@ class NotificationSheet extends StatelessWidget {
                         Icon(
                           Icons.notifications_none_rounded,
                           size: 44,
-                          color: isDark
-                              ? Colors.white24
-                              : AppColors.textMuted.withValues(alpha: 0.5),
+                          color: AppColors.textMuted.withValues(alpha: 0.5),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -197,7 +190,7 @@ class NotificationSheet extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 12,
-                            color: isDark ? Colors.white38 : AppColors.textMuted,
+                            color: AppColors.textMuted,
                           ),
                         ),
                       ],
@@ -235,18 +228,14 @@ class NotificationSheet extends StatelessWidget {
                               CircleAvatar(
                                 radius: 18,
                                 backgroundColor: notif.isRead
-                                    ? (isDark
-                                        ? Colors.white.withValues(alpha: 0.06)
-                                        : const Color(0xFFF1F5F9))
+                                    ? (const Color(0xFFF1F5F9))
                                     : AppColors.secondary.withValues(
-                                        alpha: isDark ? 0.22 : 0.12),
+                                        alpha: 0.12),
                                 child: Icon(
                                   _getNotificationIcon(notif.title),
                                   size: 18,
                                   color: notif.isRead
-                                      ? (isDark
-                                          ? Colors.white38
-                                          : AppColors.textMuted)
+                                      ? (AppColors.textMuted)
                                       : AppColors.secondary,
                                 ),
                               ),
@@ -270,12 +259,8 @@ class NotificationSheet extends StatelessWidget {
                                                   : FontWeight.bold,
                                               fontSize: 13,
                                               color: notif.isRead
-                                                  ? (isDark
-                                                      ? Colors.white70
-                                                      : AppColors.textPrimary)
-                                                  : (isDark
-                                                      ? Colors.white
-                                                      : AppColors.textPrimary),
+                                                  ? (AppColors.textPrimary)
+                                                  : (AppColors.textPrimary),
                                             ),
                                           ),
                                         ),
@@ -284,9 +269,7 @@ class NotificationSheet extends StatelessWidget {
                                           "${notif.time.hour.toString().padLeft(2, '0')}:${notif.time.minute.toString().padLeft(2, '0')}",
                                           style: GoogleFonts.plusJakartaSans(
                                             fontSize: 10.5,
-                                            color: isDark
-                                                ? Colors.white38
-                                                : AppColors.textMuted,
+                                            color: AppColors.textMuted,
                                           ),
                                         ),
                                       ],

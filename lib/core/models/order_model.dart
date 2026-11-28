@@ -39,6 +39,8 @@ class OrderModel {
   final String? description;
   final String buyerPhone;
   final String buyerEmail;
+  final bool isCustom;
+  final String? customOrderCode;
 
   OrderModel({
     required this.id,
@@ -68,6 +70,8 @@ class OrderModel {
     this.description,
     this.buyerPhone = '+62 812-9876-5432',
     this.buyerEmail = 'procurement@kopi-nusantara.id',
+    this.isCustom = false,
+    this.customOrderCode,
   });
 
   int get currentStageIndex {

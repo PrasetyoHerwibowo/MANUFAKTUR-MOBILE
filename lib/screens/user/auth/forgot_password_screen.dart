@@ -279,17 +279,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final isDark = appState.isDarkMode;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: isDark ? Colors.white : AppColors.textPrimary,
+            color: AppColors.textPrimary,
             size: 20,
           ),
           onPressed: () {
@@ -305,7 +304,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           style: GoogleFonts.outfit(
             fontWeight: FontWeight.bold,
             fontSize: 17,
-            color: isDark ? Colors.white : AppColors.textPrimary,
+            color: AppColors.textPrimary,
           ),
         ),
       ),
@@ -322,11 +321,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _buildStepDot(1, "Email", isDark),
-                  _buildStepLine(1, isDark),
-                  _buildStepDot(2, "Kode 10 Digit", isDark),
-                  _buildStepLine(2, isDark),
-                  _buildStepDot(3, "Sandi Baru", isDark),
+                  _buildStepDot(1, "Email"),
+                  _buildStepLine(1),
+                  _buildStepDot(2, "Kode 10 Digit"),
+                  _buildStepLine(2),
+                  _buildStepDot(3, "Sandi Baru"),
                 ],
               ),
               const SizedBox(height: 28),
@@ -336,7 +335,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkSurface : const Color(0xFFFEE2E2),
+                  color: const Color(0xFFFEE2E2),
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: AppColors.secondary.withValues(alpha: 0.3),
@@ -365,7 +364,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 style: GoogleFonts.outfit(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : AppColors.textPrimary,
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -378,15 +377,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 textAlign: TextAlign.center,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 13,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                  color: AppColors.textSecondary,
                 ),
               ),
               const SizedBox(height: 24),
 
               // Card Content Per Step
-              if (_currentStep == 1) _buildStep1(isDark, appState),
-              if (_currentStep == 2) _buildStep2(isDark, appState),
-              if (_currentStep == 3) _buildStep3(isDark, appState),
+              if (_currentStep == 1) _buildStep1(appState),
+              if (_currentStep == 2) _buildStep2(appState),
+              if (_currentStep == 3) _buildStep3(appState),
             ],
           ),
         ),
@@ -397,13 +396,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   // ==========================================
   // WIDGET STEP 1: INPUT EMAIL
   // ==========================================
-  Widget _buildStep1(bool isDark, AppState appState) {
+  Widget _buildStep1(AppState appState) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCardBg : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isDark ? Colors.white12 : AppColors.border),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -420,22 +419,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             style: GoogleFonts.plusJakartaSans(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : AppColors.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
+            style: TextStyle(color: AppColors.textPrimary),
             decoration: InputDecoration(
               hintText: "nama@perusahaan.com",
               prefixIcon: const Icon(Icons.email_outlined, color: AppColors.secondary, size: 20),
               filled: true,
-              fillColor: isDark ? AppColors.darkSurface : const Color(0xFFF1F5F9),
+              fillColor: const Color(0xFFF1F5F9),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: isDark ? Colors.white12 : AppColors.border),
+                borderSide: BorderSide(color: AppColors.border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -479,13 +478,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   // ==========================================
   // WIDGET STEP 2: INPUT 10-DIGIT CODE
   // ==========================================
-  Widget _buildStep2(bool isDark, AppState appState) {
+  Widget _buildStep2(AppState appState) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCardBg : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isDark ? Colors.white12 : AppColors.border),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -500,9 +499,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : AppColors.surfaceVariant,
+              color: AppColors.surfaceVariant,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: isDark ? Colors.white12 : AppColors.border),
+              border: Border.all(color: AppColors.border),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -514,7 +513,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : AppColors.textPrimary,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -551,7 +550,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               fontSize: 24,
               fontWeight: FontWeight.w800,
               letterSpacing: 6,
-              color: isDark ? Colors.white : AppColors.textPrimary,
+              color: AppColors.textPrimary,
             ),
             decoration: InputDecoration(
               counterText: "",
@@ -559,13 +558,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               hintStyle: GoogleFonts.sourceCodePro(
                 fontSize: 22,
                 letterSpacing: 6,
-                color: isDark ? Colors.white24 : AppColors.textMuted,
+                color: AppColors.textMuted,
               ),
               filled: true,
-              fillColor: isDark ? AppColors.darkSurface : const Color(0xFFF1F5F9),
+              fillColor: const Color(0xFFF1F5F9),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: isDark ? Colors.white12 : AppColors.border),
+                borderSide: BorderSide(color: AppColors.border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -579,13 +578,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.info_outline, size: 13, color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted),
+              Icon(Icons.info_outline, size: 13, color: AppColors.textMuted),
               const SizedBox(width: 5),
               Text(
                 "Periksa kotak masuk email Anda (berlaku 15 menit)",
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
+                  color: AppColors.textMuted,
                 ),
               ),
             ],
@@ -629,7 +628,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 "Tidak menerima email? ",
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 12.5,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+                  color: AppColors.textSecondary,
                 ),
               ),
               if (_resendCountdown > 0)
@@ -663,13 +662,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   // ==========================================
   // WIDGET STEP 3: INPUT NEW PASSWORD
   // ==========================================
-  Widget _buildStep3(bool isDark, AppState appState) {
+  Widget _buildStep3(AppState appState) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCardBg : Colors.white,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isDark ? Colors.white12 : AppColors.border),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -686,30 +685,30 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             style: GoogleFonts.plusJakartaSans(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : AppColors.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _newPasswordController,
             obscureText: _obscureNewPass,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
+            style: TextStyle(color: AppColors.textPrimary),
             decoration: InputDecoration(
               hintText: "Minimal 8 karakter (huruf & angka)",
               prefixIcon: const Icon(Icons.lock_outline, color: AppColors.secondary, size: 20),
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscureNewPass ? Icons.visibility_off : Icons.visibility,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
+                  color: AppColors.textMuted,
                   size: 20,
                 ),
                 onPressed: () => setState(() => _obscureNewPass = !_obscureNewPass),
               ),
               filled: true,
-              fillColor: isDark ? AppColors.darkSurface : const Color(0xFFF1F5F9),
+              fillColor: const Color(0xFFF1F5F9),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: isDark ? Colors.white12 : AppColors.border),
+                borderSide: BorderSide(color: AppColors.border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -724,30 +723,30 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             style: GoogleFonts.plusJakartaSans(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white : AppColors.textPrimary,
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _confirmPasswordController,
             obscureText: _obscureConfirmPass,
-            style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimary),
+            style: TextStyle(color: AppColors.textPrimary),
             decoration: InputDecoration(
               hintText: "Masukkan ulang kata sandi baru",
               prefixIcon: const Icon(Icons.lock_reset, color: AppColors.secondary, size: 20),
               suffixIcon: IconButton(
                 icon: Icon(
                   _obscureConfirmPass ? Icons.visibility_off : Icons.visibility,
-                  color: isDark ? AppColors.darkTextSecondary : AppColors.textMuted,
+                  color: AppColors.textMuted,
                   size: 20,
                 ),
                 onPressed: () => setState(() => _obscureConfirmPass = !_obscureConfirmPass),
               ),
               filled: true,
-              fillColor: isDark ? AppColors.darkSurface : const Color(0xFFF1F5F9),
+              fillColor: const Color(0xFFF1F5F9),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: isDark ? Colors.white12 : AppColors.border),
+                borderSide: BorderSide(color: AppColors.border),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -791,7 +790,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   // ==========================================
   // PROGRESS INDICATOR HELPER
   // ==========================================
-  Widget _buildStepDot(int step, String label, bool isDark) {
+  Widget _buildStepDot(int step, String label) {
     final isActive = _currentStep == step;
     final isDone = _currentStep > step;
 
@@ -804,7 +803,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             shape: BoxShape.circle,
             color: isDone
                 ? AppColors.success
-                : (isActive ? AppColors.secondary : (isDark ? Colors.white12 : const Color(0xFFE2E8F0))),
+                : (isActive ? AppColors.secondary : (const Color(0xFFE2E8F0))),
           ),
           child: Center(
             child: isDone
@@ -814,7 +813,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: isActive ? Colors.white : (isDark ? Colors.white54 : AppColors.textMuted),
+                      color: isActive ? Colors.white : (AppColors.textMuted),
                     ),
                   ),
           ),
@@ -826,21 +825,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             fontSize: 10,
             fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
             color: isActive
-                ? (isDark ? Colors.white : AppColors.textPrimary)
-                : (isDark ? AppColors.darkTextSecondary : AppColors.textMuted),
+                ? (AppColors.textPrimary)
+                : (AppColors.textMuted),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildStepLine(int afterStep, bool isDark) {
+  Widget _buildStepLine(int afterStep) {
     final isDone = _currentStep > afterStep;
     return Container(
       width: 32,
       height: 2,
       margin: const EdgeInsets.only(bottom: 16, left: 4, right: 4),
-      color: isDone ? AppColors.success : (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+      color: isDone ? AppColors.success : (const Color(0xFFE2E8F0)),
     );
   }
 }

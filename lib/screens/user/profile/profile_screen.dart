@@ -3,9 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/app_state.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/whatsapp_launcher.dart';
+import '../../../widgets/add_address_sheet.dart';
 import '../info/about_us_screen.dart';
 import '../info/faq_screen.dart';
-import '../info/contact_whatsapp_screen.dart';
 import '../order/payment_history_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -132,6 +133,12 @@ class ProfileScreen extends StatelessWidget {
             child: Column(
               children: [
                 _buildMenuItem(
+                  icon: Icons.location_on_outlined,
+                  title: "Alamat Saya",
+                  onTap: () => _showAddressesSheet(context),
+                ),
+                const Divider(height: 1),
+                _buildMenuItem(
                   icon: Icons.receipt_long,
                   title: "Riwayat Transaksi & Log Pembayaran",
                   onTap: () {
@@ -174,39 +181,11 @@ class ProfileScreen extends StatelessWidget {
                   icon: Icons.headset_mic_outlined,
                   title: "Kontak WhatsApp Tim Support",
                   onTap: () {
-                    Navigator.push(
+                    WhatsappLauncher.open(
                       context,
-                      MaterialPageRoute(
-                        builder: (context) => const ContactWhatsappScreen(),
-                      ),
+                      context.read<AppState>().company.contactNumber,
                     );
                   },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(
-                    appState.isDarkMode ? Icons.dark_mode : Icons.light_mode,
-                    color: AppColors.secondary,
-                  ),
-                  title: Text(
-                    "Mode Tampilan Gelap (Dark Mode)",
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: appState.isDarkMode ? Colors.white : AppColors.textPrimary,
-                    ),
-                  ),
-                  subtitle: Text(
-                    appState.isDarkMode ? "Aktif (Mengikuti Tema Web)" : "Nonaktif",
-                    style: const TextStyle(fontSize: 11, color: Colors.grey),
-                  ),
-                  trailing: Switch(
-                    value: appState.isDarkMode,
-                    activeThumbColor: AppColors.secondary,
-                    onChanged: (val) {
-                      appState.toggleTheme();
-                    },
-                  ),
                 ),
               ],
             ),
@@ -251,6 +230,225 @@ class ProfileScreen extends StatelessWidget {
           fontWeight: FontWeight.bold,
           color: AppColors.textPrimary,
         ),
+      ),
+    );
+  }
+
+  void _showAddressesSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Consumer<AppState>(
+              builder: (ctx, state, _) {
+                final addresses = state.addresses;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Alamat Saya',
+                      style: GoogleFonts.outfit(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Daftar alamat pengiriman & instalasi yang tersimpan di akun Anda.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (addresses.isEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceVariant,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Text(
+                          'Belum ada alamat tersimpan. Tambahkan alamat utama Anda sekarang.',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      )
+                    else
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 320),
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: addresses.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          itemBuilder: (_, index) {
+                            final item = addresses[index];
+                            return Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppColors.surfaceVariant,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.border),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    item.isDefault
+                                        ? Icons.home_rounded
+                                        : Icons.location_on_outlined,
+                                    size: 18,
+                                    color: AppColors.primary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                item.label.isNotEmpty
+                                                    ? item.label
+                                                    : 'Alamat',
+                                                style: GoogleFonts
+                                                    .plusJakartaSans(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                            if (item.isDefault) ...[
+                                              const SizedBox(width: 6),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 6,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: AppColors.primary,
+                                                  borderRadius:
+                                                      BorderRadius.circular(4),
+                                                ),
+                                                child: Text(
+                                                  'Utama',
+                                                  style: GoogleFonts
+                                                      .plusJakartaSans(
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          item.address,
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 12,
+                                            color: AppColors.textSecondary,
+                                            height: 1.4,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _showAddAddressSheet(context),
+                        icon: const Icon(Icons.add_location_alt_outlined,
+                            size: 18),
+                        label: Text(
+                          'Tambah Alamat Baru',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 0,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showAddAddressSheet(BuildContext context) async {
+    final appState = context.read<AppState>();
+    final input = await AddAddressSheet.show(
+      context,
+      checkboxLabel: 'Jadikan sebagai alamat utama',
+      checkboxInitial: appState.addresses.isEmpty,
+      submitLabel: 'Simpan Alamat',
+    );
+    if (input == null) return;
+
+    final saved = await appState.addAddress(
+      address: input.address,
+      label: input.label,
+      setDefault: input.checked,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved != null
+              ? 'Alamat baru berhasil disimpan.'
+              : 'Gagal menyimpan alamat. Silakan coba lagi.',
+        ),
+        backgroundColor: saved != null ? AppColors.success : AppColors.error,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
