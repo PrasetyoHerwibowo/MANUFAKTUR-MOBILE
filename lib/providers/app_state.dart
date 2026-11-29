@@ -57,11 +57,13 @@ class AppState extends ChangeNotifier {
           _authProvider = session['auth_provider']?.toString() ?? 'email';
           notifyListeners();
 
-          await loadOrdersFromBackend();
-          await loadCustomOrdersFromBackend();
-          await loadServiceBookingsFromBackend();
-          await loadWarrantyClaimsFromBackend();
-          await loadAddresses();
+          await Future.wait([
+            loadOrdersFromBackend(),
+            loadCustomOrdersFromBackend(),
+            loadServiceBookingsFromBackend(),
+            loadWarrantyClaimsFromBackend(),
+            loadAddresses(),
+          ]);
           _startOrderPolling();
 
           // Validasi sesi aktif di server Laravel secara background
@@ -119,10 +121,19 @@ class AppState extends ChangeNotifier {
   // Navigation Tab State (0: Home, 1: Pesanan, 2: Servis, 3: Profil)
   int _userTabIndex = 0;
   int get userTabIndex => _userTabIndex;
+  final Map<int, DateTime> _lastTabRefreshAt = {};
 
   void setUserTabIndex(int index) {
     _userTabIndex = index;
     notifyListeners();
+
+    final now = DateTime.now();
+    final last = _lastTabRefreshAt[index];
+    if (last != null && now.difference(last).inSeconds < 8) {
+      return;
+    }
+    _lastTabRefreshAt[index] = now;
+
     if (index == 0) {
       loadProductsFromBackend(silent: true);
     } else if (index == 2) {

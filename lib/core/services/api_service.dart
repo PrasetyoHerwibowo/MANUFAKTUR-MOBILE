@@ -18,6 +18,8 @@ class ApiService {
   static String baseUrl = 'http://127.0.0.1:8000/api';
   static String? authToken;
   static bool _baseUrlVerified = false;
+  // Persistent HTTP client (Keep-Alive) agar tidak buka-tutup koneksi TCP di setiap request
+  static final http.Client _client = http.Client();
 
   static void setBaseUrl(String url) {
     baseUrl = url;
@@ -55,7 +57,7 @@ class ApiService {
           : const Duration(seconds: 5);
       try {
         final uri = Uri.parse('$base$endpoint');
-        final res = await http
+        final res = await _client
             .post(uri, headers: _headers, body: payload)
             .timeout(attemptTimeout);
         baseUrl = base;
@@ -91,7 +93,7 @@ class ApiService {
           : const Duration(seconds: 4);
       try {
         final uri = Uri.parse('$base$endpoint');
-        final res = await http
+        final res = await _client
             .get(uri, headers: _headers)
             .timeout(attemptTimeout);
         baseUrl = base;
