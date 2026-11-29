@@ -83,11 +83,28 @@ class _RfqDetailScreenState extends State<RfqDetailScreen> {
     }
   }
 
-  String _resolveRfqImage(CustomOrderModel rfq) {
-    if (rfq.imageUrl != null && rfq.imageUrl!.isNotEmpty) {
-      return rfq.imageUrl!;
+  String _resolveRfqImage(AppState appState, CustomOrderModel rfq) {
+    if (rfq.imageUrl != null && rfq.imageUrl!.trim().isNotEmpty) {
+      return rfq.imageUrl!.trim();
     }
-    final typeLower = rfq.machineType.toLowerCase();
+    if (rfq.machineId != null && rfq.machineId!.trim().isNotEmpty) {
+      final byId = appState.products.where((p) => p.id == rfq.machineId!.trim());
+      if (byId.isNotEmpty && byId.first.imageUrl.isNotEmpty) {
+        return byId.first.imageUrl;
+      }
+    }
+    final typeLower = rfq.machineType.toLowerCase().trim();
+    if (typeLower.isNotEmpty) {
+      final byName = appState.products.where(
+        (p) =>
+            p.name.toLowerCase().trim() == typeLower ||
+            p.name.toLowerCase().contains(typeLower) ||
+            typeLower.contains(p.name.toLowerCase()),
+      );
+      if (byName.isNotEmpty && byName.first.imageUrl.isNotEmpty) {
+        return byName.first.imageUrl;
+      }
+    }
     if (typeLower.contains('espresso')) {
       return 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?w=800&auto=format&fit=crop&q=80';
     } else if (typeLower.contains('roast')) {
@@ -393,7 +410,7 @@ class _RfqDetailScreenState extends State<RfqDetailScreen> {
     const borderColor = Color(0xFFE2E8F0);
     const textColor = Color(0xFF0F172A);
     const subtextColor = Color(0xFF64748B);
-    final imageUrl = _resolveRfqImage(rfq);
+    final imageUrl = _resolveRfqImage(appState, rfq);
 
     return Scaffold(
       backgroundColor: AppColors.background,

@@ -591,7 +591,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ),
                     ),
                     child: Text(
-                      "Konsultasi RFQ",
+                      "Pesan Mesin (Custom)",
                       style: GoogleFonts.plusJakartaSans(
                         fontWeight: FontWeight.w700,
                         fontSize: 12.5,

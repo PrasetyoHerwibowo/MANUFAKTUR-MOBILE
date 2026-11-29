@@ -73,12 +73,8 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
           ? base.name
           : '',
     );
-    _capacityController = TextEditingController(
-      text: base?.specifications.kapasitas ?? '',
-    );
-    _dimensionController = TextEditingController(
-      text: base?.specifications.dimensi ?? '',
-    );
+    _capacityController = TextEditingController();
+    _dimensionController = TextEditingController();
     _notesController = TextEditingController();
     _picNameController = TextEditingController(
       text: appState.userName.isNotEmpty
@@ -1113,7 +1109,7 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                     color: Colors.white,
                   ),
                   label: Text(
-                    "Pantau di Daftar Custom RFQ",
+                    "Pantau di Daftar Custom Order",
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,

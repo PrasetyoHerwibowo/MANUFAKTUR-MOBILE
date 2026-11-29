@@ -1093,22 +1093,40 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
     );
   }
 
-  /// Compact, Clean Claim Card
+  /// Compact, Clean Claim Card (Menampilkan keputusan terbaru: Disetujui / Ditolak / Menunggu Verifikasi)
   Widget _buildCompactClaimCard(WarrantyClaimModel clm) {
-    final isApproved = clm.status.toLowerCase().contains('disetujui');
-    final isRejected = clm.status.toLowerCase().contains('ditolak');
+    final statusLower = clm.status.toLowerCase();
+    final verifLower = clm.verificationStatus.toLowerCase();
+
+    final isRejected = verifLower == 'tidak_valid' ||
+        statusLower.contains('ditolak') ||
+        statusLower.contains('tolak');
+    final isApproved = !isRejected &&
+        (verifLower == 'valid' ||
+            statusLower.contains('disetujui') ||
+            statusLower.contains('dijadwalkan') ||
+            statusLower.contains('kunjungan') ||
+            statusLower.contains('otw') ||
+            statusLower.contains('perbaikan') ||
+            statusLower.contains('selesai'));
+
+    final statusLabel = isApproved
+        ? 'Disetujui'
+        : isRejected
+        ? 'Ditolak'
+        : 'Menunggu Verifikasi';
 
     final statusBg = isApproved
-        ? (const Color(0xFFECFDF5))
+        ? const Color(0xFFECFDF5)
         : isRejected
-        ? (const Color(0xFFFEF2F2))
-        : (const Color(0xFFFEF3C7));
+        ? const Color(0xFFFEF2F2)
+        : const Color(0xFFFEF3C7);
 
     final statusFg = isApproved
-        ? (const Color(0xFF047857))
+        ? const Color(0xFF047857)
         : isRejected
-        ? (const Color(0xFFDC2626))
-        : (const Color(0xFFB45309));
+        ? const Color(0xFFDC2626)
+        : const Color(0xFFB45309);
 
     final statusIcon = isApproved
         ? Icons.check_circle_rounded
@@ -1116,12 +1134,24 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
         ? Icons.cancel_rounded
         : Icons.hourglass_top_rounded;
 
+    final hasTechnician = (clm.technicianName != null &&
+            clm.technicianName!.trim().isNotEmpty) ||
+        (clm.technicianPhone != null && clm.technicianPhone!.trim().isNotEmpty);
+    final hasNotes = clm.responseNotes != null &&
+        clm.responseNotes!.trim().isNotEmpty;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(
+          color: isApproved
+              ? const Color(0xFFA7F3D0)
+              : isRejected
+              ? const Color(0xFFFECACA)
+              : const Color(0xFFE5E7EB),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -1140,37 +1170,53 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                  child: Text(
-                    clm.claimNumber,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.outfit(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF0F172A),
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        clm.claimNumber,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF0F172A),
+                        ),
+                      ),
+                      if (clm.machineModel.trim().isNotEmpty)
+                        Text(
+                          clm.machineModel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF52525B),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3.5,
+                    horizontal: 9,
+                    vertical: 4,
                   ),
                   decoration: BoxDecoration(
                     color: statusBg,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(statusIcon, size: 11, color: statusFg),
+                      Icon(statusIcon, size: 12, color: statusFg),
                       const SizedBox(width: 4),
                       Text(
-                        clm.status,
+                        statusLabel,
                         style: GoogleFonts.plusJakartaSans(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
                           color: statusFg,
                         ),
                       ),
@@ -1201,7 +1247,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                           Icons.confirmation_number_outlined,
                           size: 13,
                           color: Color(0xFFC07F42),
-                        ), // Warm Bronze
+                        ),
                         const SizedBox(width: 5),
                         Text(
                           "No. Seri: ${clm.serialNumber}",
@@ -1218,7 +1264,7 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                       "Beli: ${clm.purchaseDate}",
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
-                        color: const Color(0xFF64748B),
+                        color: const Color(0xFF52525B),
                       ),
                     ),
                   ],
@@ -1228,126 +1274,242 @@ class _WarrantyClaimScreenState extends State<WarrantyClaimScreen> {
                   clm.damageDescription,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11.5,
-                    color: const Color(0xFF475569),
+                    color: const Color(0xFF3F3F46),
                     height: 1.45,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
 
-                // Attached photo chip
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.image_outlined,
-                        size: 13,
-                        color: Color(0xFF047857),
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          clm.photoPath.contains('/')
-                              ? clm.photoPath.split('/').last
-                              : clm.photoPath,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF334155),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      const Icon(
-                        Icons.check_circle,
-                        size: 11,
-                        color: Color(0xFF047857),
-                      ),
-                    ],
-                  ),
-                ),
-
-                if ((clm.technicianName != null &&
-                        clm.technicianName!.trim().isNotEmpty) ||
-                    (clm.technicianPhone != null &&
-                        clm.technicianPhone!.trim().isNotEmpty) ||
-                    clm.hasScheduledVisit) ...[
-                  const SizedBox(height: 10),
+                // Ringkasan Keputusan Terbaru Admin (Disetujui / Ditolak / Menunggu Verifikasi)
+                if (isApproved) ...[
                   Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF0FDF4),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFBBF7D0)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.verified_rounded,
+                              size: 14,
+                              color: Color(0xFF047857),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                "Pengajuan Klaim Disetujui",
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF065F46),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (clm.hasScheduledVisit) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.schedule_rounded,
+                                size: 13,
+                                color: Color(0xFF047857),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  "Jadwal Kunjungan: ${clm.scheduledVisitDate}${(clm.scheduledVisitTime != null && clm.scheduledVisitTime!.trim().isNotEmpty) ? ' • ${clm.scheduledVisitTime}' : ''}",
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (hasTechnician) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.engineering_rounded,
+                                size: 14,
+                                color: Color(0xFF047857),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  "${(clm.technicianName != null && clm.technicianName!.trim().isNotEmpty) ? clm.technicianName! : 'Teknisi Pabrik'}${(clm.technicianPhone != null && clm.technicianPhone!.trim().isNotEmpty) ? ' (${clm.technicianPhone})' : ''}",
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF1E293B),
+                                  ),
+                                ),
+                              ),
+                              if (clm.technicianPhone != null &&
+                                  clm.technicianPhone!.trim().isNotEmpty) ...[
+                                const SizedBox(width: 6),
+                                InkWell(
+                                  onTap: () =>
+                                      _contactTechnician(clm.technicianPhone),
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFDCFCE7),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.chat_rounded,
+                                          size: 12,
+                                          color: Color(0xFF15803D),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          "Hubungi",
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: const Color(0xFF15803D),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                        if (clm.visitAddress != null &&
+                            clm.visitAddress!.trim().isNotEmpty) ...[
+                          const SizedBox(height: 5),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.location_on_rounded,
+                                size: 13,
+                                color: Color(0xFFE11D48),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  clm.visitAddress!.trim(),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    color: const Color(0xFF3F3F46),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (hasNotes) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            "Catatan Pabrik: ${clm.responseNotes!.trim()}",
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontStyle: FontStyle.italic,
+                              color: const Color(0xFF3F3F46),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ] else if (isRejected) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFECACA)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.cancel_rounded,
+                              size: 14,
+                              color: Color(0xFFDC2626),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                "Pengajuan Klaim Ditolak",
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: const Color(0xFF991B1B),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (hasNotes) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            "Alasan: ${clm.responseNotes!.trim()}",
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              color: const Color(0xFF7F1D1D),
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF8F9FA),
+                      color: const Color(0xFFFFFBEB),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                      border: Border.all(color: const Color(0xFFFDE68A)),
                     ),
                     child: Row(
                       children: [
                         const Icon(
-                          Icons.engineering_rounded,
-                          size: 15,
-                          color: Color(0xFF047857),
+                          Icons.hourglass_top_rounded,
+                          size: 13,
+                          color: Color(0xFFB45309),
                         ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            (clm.technicianName != null &&
-                                    clm.technicianName!.trim().isNotEmpty)
-                                ? clm.technicianName!
-                                : 'Tim Teknisi Garansi Pabrik',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            "Sedang menunggu verifikasi bukti oleh tim teknis pabrik.",
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF0F172A),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        InkWell(
-                          onTap: () => _contactTechnician(clm.technicianPhone),
-                          borderRadius: BorderRadius.circular(6),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFDCFCE7),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.chat_rounded,
-                                  size: 12,
-                                  color: Color(0xFF15803D),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  "Hubungi",
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: const Color(0xFF15803D),
-                                  ),
-                                ),
-                              ],
+                              fontWeight: FontWeight.w600,
+                              color: const Color(0xFF92400E),
                             ),
                           ),
                         ),

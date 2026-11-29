@@ -228,9 +228,9 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
       _selectedOrderId = widget.initialOrderId;
     }
 
-    _currentTab = widget.initialTab.clamp(0, 2);
+    _currentTab = widget.initialTab.clamp(0, 1);
     _mainTabController = TabController(
-      length: 3,
+      length: 2,
       vsync: this,
       initialIndex: _currentTab,
     );
@@ -248,6 +248,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
       await appState.loadMyCustomerMachines();
       await appState.loadAvailableServiceDates();
       await appState.loadServiceBookingsFromBackend();
+      await appState.loadWarrantyClaimsFromBackend();
     });
   }
 
@@ -360,7 +361,6 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                     initialOrderId: widget.initialOrderId,
                     initialAddress: widget.initialAddress,
                   ),
-                  _buildWarrantyVisitsTab(context, appState),
                 ],
               ),
             ),
@@ -408,15 +408,6 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 icon: Icons.shield_outlined,
                 activeIcon: Icons.shield_rounded,
                 label: "Klaim Garansi",
-                
-              ),
-            ),
-            Expanded(
-              child: _buildTopTabButton(
-                index: 2,
-                icon: Icons.calendar_month_outlined,
-                activeIcon: Icons.calendar_month_rounded,
-                label: "Jadwal Garansi",
                 
               ),
             ),
@@ -2272,282 +2263,6 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
           fontSize: 11.5,
           color: const Color(0xFF334155),
         ),
-      ),
-    );
-  }
-
-  /// Tab ke-3: Menampilkan Penjadwalan Kunjungan Perbaikan Teknisi untuk Klaim Garansi yang telah diverifikasi Admin Pabrik
-  Widget _buildWarrantyVisitsTab(BuildContext context, AppState appState) {
-    final visits = appState.scheduledWarrantyVisits;
-
-    if (visits.isEmpty) {
-      return Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.calendar_month_rounded,
-                  size: 38,
-                  color: Color(0xFF2563EB),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                "Belum Ada Jadwal Kunjungan Garansi",
-                textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF0F172A),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                "Setelah pengajuan klaim garansi Anda diverifikasi valid oleh Tim Engineering Pabrik, jadwal kedatangan teknisi dan nomor kontak akan otomatis ditampilkan di sini.",
-                textAlign: TextAlign.center,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  color: const Color(0xFF64748B),
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 20),
-              OutlinedButton.icon(
-                onPressed: () {
-                  setState(() {
-                    _currentTab = 1;
-                    _mainTabController.animateTo(1);
-                  });
-                },
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF047857),
-                  side: const BorderSide(color: Color(0xFF047857), width: 1.5),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                ),
-                icon: const Icon(Icons.shield_outlined, size: 16),
-                label: const Text(
-                  "Ajukan Klaim Garansi Baru",
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: () async {
-        await appState.loadWarrantyClaimsFromBackend();
-      },
-      child: ListView.builder(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        itemCount: visits.length,
-        itemBuilder: (context, index) {
-          final item = visits[index];
-          return Container(
-            margin: const EdgeInsets.only(bottom: 14),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header Badge
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.calendar_today_rounded, size: 12, color: Color(0xFF2563EB)),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                item.friendlyStatus,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF2563EB),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      item.claimNumber,
-                      style: GoogleFonts.outfit(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF64748B),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Unit Mesin
-                Text(
-                  item.machineModel,
-                  style: GoogleFonts.outfit(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0F172A),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  "No. Seri: ${item.serialNumber}",
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF047857),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Jadwal & Teknisi Box
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.access_time_rounded, size: 15, color: Color(0xFF2563EB)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              "Kunjungan: ${item.scheduledVisitDate ?? '-'} · ${item.scheduledVisitTime ?? '10:00 WIB'}",
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: const Color(0xFF0F172A),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Icon(Icons.person_rounded, size: 15, color: Color(0xFF047857)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              "Teknisi: ${item.technicianName ?? 'Tim Teknisi Garansi Pabrik'}${item.technicianPhone != null && item.technicianPhone!.isNotEmpty ? ' (${item.technicianPhone})' : ''}",
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: const Color(0xFF475569),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          InkWell(
-                            onTap: () => _contactTechnician(item.technicianPhone),
-                            borderRadius: BorderRadius.circular(6),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFDCFCE7),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.chat_rounded, size: 12, color: Color(0xFF15803D)),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    "Hubungi",
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF15803D),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (item.visitAddress != null && item.visitAddress!.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(Icons.location_on_rounded, size: 15, color: Color(0xFFE11D48)),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                item.visitAddress!,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: const Color(0xFF64748B),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-
-                if (item.responseNotes != null && item.responseNotes!.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    "Catatan Pabrik: ${item.responseNotes}",
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontStyle: FontStyle.italic,
-                      color: const Color(0xFF475569),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          );
-        },
       ),
     );
   }

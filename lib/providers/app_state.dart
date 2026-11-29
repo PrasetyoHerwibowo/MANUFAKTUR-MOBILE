@@ -129,6 +129,7 @@ class AppState extends ChangeNotifier {
       loadAvailableServiceDates();
       if (_isLoggedIn) {
         loadServiceBookingsFromBackend();
+        loadWarrantyClaimsFromBackend();
       }
     }
   }

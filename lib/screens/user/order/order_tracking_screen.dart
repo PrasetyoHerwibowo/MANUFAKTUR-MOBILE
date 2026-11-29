@@ -85,7 +85,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
   @override
   Widget build(BuildContext context) {
     final appState = Provider.of<AppState>(context);
-    final allOrders = appState.orders;
+    final regularOrders = appState.orders.where((o) => !o.isCustom).toList();
     final rfqOrders = appState.customOrders;
 
     return Scaffold(
@@ -101,10 +101,10 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
               child: TabBarView(
                 controller: _tabController,
                 children: [
-                  // TAB 1: Standar PO Orders
+                  // TAB 1: Standar PO Orders (khusus pesanan mesin reguler, tidak bercampur Custom Order)
                   RefreshIndicator(
                     onRefresh: () => appState.loadOrdersFromBackend(),
-                    child: allOrders.isEmpty
+                    child: regularOrders.isEmpty
                         ? SingleChildScrollView(
                             physics: const AlwaysScrollableScrollPhysics(),
                             child: SizedBox(
@@ -121,17 +121,20 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
                             physics: const AlwaysScrollableScrollPhysics(
                               parent: BouncingScrollPhysics(),
                             ),
-                            itemCount: allOrders.length,
+                            itemCount: regularOrders.length,
                             itemBuilder: (context, index) {
-                              final order = allOrders[index];
+                              final order = regularOrders[index];
                               return _buildPoCard(context, appState, order);
                             },
                           ),
                   ),
 
-                  // TAB 2: Custom RFQ Orders
+                  // TAB 2: Custom Order
                   RefreshIndicator(
-                    onRefresh: () => appState.loadCustomOrdersFromBackend(),
+                    onRefresh: () async {
+                      await appState.loadCustomOrdersFromBackend();
+                      await appState.loadOrdersFromBackend();
+                    },
                     child: rfqOrders.isEmpty
                         ? SingleChildScrollView(
                             physics: const AlwaysScrollableScrollPhysics(),
@@ -139,8 +142,8 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
                               height: MediaQuery.of(context).size.height * 0.65,
                               child: _buildEmptyState(
                                 icon: Icons.settings_suggest_outlined,
-                                title: "Belum Ada Pengajuan Custom RFQ",
-                                message: "Pengajuan spesifikasi custom mesin Anda akan tampil di sini.",
+                                title: "Belum Ada Custom Order",
+                                message: "Pengajuan spesifikasi dan pesanan custom mesin Anda akan tampil di sini.",
                               ),
                             ),
                           )
@@ -152,7 +155,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
                             itemCount: rfqOrders.length,
                             itemBuilder: (context, index) {
                               final rfq = rfqOrders[index];
-                              return _buildRfqCard(context, rfq);
+                              return _buildRfqCard(context, appState, rfq);
                             },
                           ),
                   ),
@@ -167,7 +170,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
 
   /// Modern Segmented Capsule Switcher (Smooth, Gentle on Eyes, matching BookingServiceScreen)
   Widget _buildTopSegmentedTabs(AppState appState) {
-    final allOrders = appState.orders;
+    final regularOrders = appState.orders.where((o) => !o.isCustom).toList();
     final rfqOrders = appState.customOrders;
 
     return Container(
@@ -193,7 +196,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
                 index: 0,
                 icon: Icons.precision_manufacturing_outlined,
                 activeIcon: Icons.precision_manufacturing_rounded,
-                label: "Pesanan Mesin (${allOrders.length})",
+                label: "Pesanan Mesin (${regularOrders.length})",
               ),
             ),
             Expanded(
@@ -201,7 +204,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
                 index: 1,
                 icon: Icons.design_services_outlined,
                 activeIcon: Icons.design_services_rounded,
-                label: "Custom RFQ (${rfqOrders.length})",
+                label: "Custom Order (${rfqOrders.length})",
               ),
             ),
           ],
@@ -648,12 +651,42 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
     );
   }
 
-  // ================= 2. CUSTOM RFQ CARD (Format Sesuai Pesanan Mesin) =================
-  Widget _buildRfqCard(BuildContext context, CustomOrderModel rfq) {
+  String _resolveCustomOrderImage(AppState appState, CustomOrderModel rfq) {
+    if (rfq.imageUrl != null && rfq.imageUrl!.trim().isNotEmpty) {
+      return rfq.imageUrl!.trim();
+    }
+    if (rfq.machineId != null && rfq.machineId!.trim().isNotEmpty) {
+      final byId = appState.products.where((p) => p.id == rfq.machineId!.trim());
+      if (byId.isNotEmpty && byId.first.imageUrl.isNotEmpty) {
+        return byId.first.imageUrl;
+      }
+    }
+    final nameLower = rfq.machineType.toLowerCase().trim();
+    if (nameLower.isNotEmpty) {
+      final byName = appState.products.where(
+        (p) =>
+            p.name.toLowerCase().trim() == nameLower ||
+            p.name.toLowerCase().contains(nameLower) ||
+            nameLower.contains(p.name.toLowerCase()),
+      );
+      if (byName.isNotEmpty && byName.first.imageUrl.isNotEmpty) {
+        return byName.first.imageUrl;
+      }
+    }
+    return '';
+  }
+
+  // ================= 2. CUSTOM ORDER CARD (Format Sesuai Pesanan Mesin) =================
+  Widget _buildRfqCard(
+    BuildContext context,
+    AppState appState,
+    CustomOrderModel rfq,
+  ) {
     final hasQuote =
         rfq.quotationPrice != null && rfq.quotationPrice!.isNotEmpty;
     final displayPrice = hasQuote ? rfq.quotationPrice! : "Menunggu Penawaran";
     final priceLabel = hasQuote ? "Penawaran Resmi Admin" : "Status Penawaran";
+    final productImgUrl = _resolveCustomOrderImage(appState, rfq);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -775,23 +808,40 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen>
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 84,
-                        height: 84,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(0xFFE2E8F0),
-                            width: 0.8,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          width: 84,
+                          height: 84,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFFE2E8F0),
+                              width: 0.8,
+                            ),
                           ),
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.precision_manufacturing_rounded,
-                            size: 34,
-                            color: Color(0xFF475569),
-                          ),
+                          child: productImgUrl.isNotEmpty
+                              ? Image.network(
+                                  productImgUrl,
+                                  width: 84,
+                                  height: 84,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Center(
+                                    child: Icon(
+                                      Icons.precision_manufacturing_rounded,
+                                      size: 34,
+                                      color: Color(0xFF475569),
+                                    ),
+                                  ),
+                                )
+                              : const Center(
+                                  child: Icon(
+                                    Icons.precision_manufacturing_rounded,
+                                    size: 34,
+                                    color: Color(0xFF475569),
+                                  ),
+                                ),
                         ),
                       ),
                       const SizedBox(width: 14),
