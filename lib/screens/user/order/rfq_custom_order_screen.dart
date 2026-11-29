@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../providers/app_state.dart';
 import '../../../core/models/product_model.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/input_validators.dart';
 import '../../../core/utils/whatsapp_launcher.dart';
 import '../../../widgets/address_selector.dart';
 
@@ -80,10 +81,14 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
     );
     _notesController = TextEditingController();
     _picNameController = TextEditingController(
-      text: appState.userName.isNotEmpty ? appState.userName : '',
+      text: appState.userName.isNotEmpty
+          ? appState.userName.replaceAll(RegExp(r'[^a-zA-Z\s]'), '').trim()
+          : '',
     );
     _picPhoneController = TextEditingController(
-      text: appState.userPhone.isNotEmpty ? appState.userPhone : '',
+      text: appState.userPhone.isNotEmpty
+          ? appState.userPhone.replaceAll(RegExp(r'\D'), '')
+          : '',
     );
     _picAddressController = TextEditingController();
   }
@@ -147,14 +152,57 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
       );
       return;
     }
-    if (capacity.isEmpty) {
-      _showError('Mohon isi kapasitas produksi yang diinginkan.');
+    if (_selectedMachineKey == _customMachineOption) {
+      final machineErr = InputValidators.validateGeneralText(
+        machineName,
+        required: true,
+        maxLength: InputValidators.maxShortTextLength,
+        fieldLabel: 'Nama mesin custom',
+      );
+      if (machineErr != null) {
+        _showError(machineErr);
+        return;
+      }
+    }
+    final specErr =
+        InputValidators.validateGeneralText(
+          capacity,
+          required: true,
+          maxLength: InputValidators.maxShortTextLength,
+          fieldLabel: 'Kapasitas produksi',
+        ) ??
+        InputValidators.validateGeneralText(
+          dimension,
+          required: false,
+          maxLength: InputValidators.maxShortTextLength,
+          fieldLabel: 'Ukuran / dimensi mesin',
+        ) ??
+        InputValidators.validateGeneralText(
+          notes,
+          required: false,
+          maxLength: InputValidators.maxNotesLength,
+          fieldLabel: 'Catatan tambahan',
+        );
+    if (specErr != null) {
+      _showError(specErr);
       return;
     }
-    if (picName.isEmpty || picPhone.isEmpty || address.isEmpty) {
-      _showError(
-        'Mohon lengkapi Nama PIC, Nomor WhatsApp, dan Alamat Pengiriman / Workshop.',
-      );
+    final contactErr =
+        InputValidators.validateName(
+          picName,
+          fieldLabel: 'Nama Penanggung Jawab (PIC)',
+        ) ??
+        InputValidators.validatePhone(
+          picPhone,
+          fieldLabel: 'Nomor WhatsApp PIC',
+        ) ??
+        InputValidators.validateAddress(
+          address,
+          minLength: 10,
+          fieldLabel: 'Alamat pengiriman / workshop',
+        );
+    if (contactErr != null) {
+      _showError(contactErr);
       return;
     }
 
@@ -423,12 +471,16 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                       TextField(
                         controller: _customMachineNameController,
                         enabled: !_isSubmitting,
+                        maxLength: InputValidators.maxShortTextLength,
+                        inputFormatters:
+                            InputValidators.shortGeneralTextFormatters,
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           color: textColor,
                         ),
                         decoration: InputDecoration(
                           hintText: "Tuliskan jenis / nama mesin custom yang diinginkan...",
+                          counterText: '',
                           hintStyle: GoogleFonts.inter(
                             fontSize: 12,
                             color: subtextColor,
@@ -537,12 +589,16 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                     TextField(
                       controller: _capacityController,
                       enabled: !_isSubmitting,
+                      maxLength: InputValidators.maxShortTextLength,
+                      inputFormatters:
+                          InputValidators.shortGeneralTextFormatters,
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         color: textColor,
                       ),
                       decoration: InputDecoration(
                         hintText: "Contoh: 15 kg/batch atau 200 kg/jam",
+                        counterText: '',
                         hintStyle: GoogleFonts.inter(
                           fontSize: 12,
                           color: subtextColor,
@@ -584,6 +640,9 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                     TextField(
                       controller: _dimensionController,
                       enabled: !_isSubmitting,
+                      maxLength: InputValidators.maxShortTextLength,
+                      inputFormatters:
+                          InputValidators.shortGeneralTextFormatters,
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         color: textColor,
@@ -591,6 +650,7 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                       decoration: InputDecoration(
                         hintText:
                             "Contoh: P 150cm x L 80cm (menyesuaikan ruang)",
+                        counterText: '',
                         hintStyle: GoogleFonts.inter(
                           fontSize: 12,
                           color: subtextColor,
@@ -692,6 +752,8 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                       controller: _notesController,
                       enabled: !_isSubmitting,
                       maxLines: 4,
+                      maxLength: InputValidators.maxNotesLength,
+                      inputFormatters: InputValidators.generalTextFormatters,
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         color: textColor,
@@ -746,12 +808,15 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                     TextField(
                       controller: _picNameController,
                       enabled: !_isSubmitting,
+                      maxLength: InputValidators.maxNameLength,
+                      inputFormatters: InputValidators.nameFormatters,
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         color: textColor,
                       ),
                       decoration: InputDecoration(
-                        hintText: "Contoh: Bpk. Bambang Hendrawan",
+                        hintText: "Contoh: Bambang Hendrawan",
+                        counterText: '',
                         hintStyle: GoogleFonts.inter(
                           fontSize: 12,
                           color: subtextColor,
@@ -791,13 +856,16 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
                     TextField(
                       controller: _picPhoneController,
                       enabled: !_isSubmitting,
-                      keyboardType: TextInputType.phone,
+                      keyboardType: TextInputType.number,
+                      maxLength: InputValidators.maxPhoneLength,
+                      inputFormatters: InputValidators.phoneFormatters,
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         color: textColor,
                       ),
                       decoration: InputDecoration(
-                        hintText: "Contoh: 0812-3456-7890",
+                        hintText: "Contoh: 081234567890",
+                        counterText: '',
                         hintStyle: GoogleFonts.inter(
                           fontSize: 12,
                           color: subtextColor,

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+
 import '../../../providers/app_state.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/google_oauth_helper.dart';
+import '../../../core/utils/input_validators.dart';
 import 'activation_code_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -38,32 +41,41 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final address = _addressController.text.trim();
     final password = _passwordController.text.trim();
 
-    if (name.isEmpty) {
+    final nameError = InputValidators.validateName(name);
+    if (nameError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Silakan masukkan nama lengkap Anda"),
-          backgroundColor: AppColors.error,
-        ),
+        SnackBar(content: Text(nameError), backgroundColor: AppColors.error),
       );
       return;
     }
 
-    if (email.isEmpty || !email.contains('@')) {
+    final emailError = InputValidators.validateEmail(email);
+    if (emailError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Silakan masukkan email aktif yang valid"),
-          backgroundColor: AppColors.error,
-        ),
+        SnackBar(content: Text(emailError), backgroundColor: AppColors.error),
       );
       return;
     }
 
-    if (address.length < 10) {
+    final phoneError = InputValidators.validatePhone(
+      phone,
+      required: false,
+      fieldLabel: 'Nomor telepon / WhatsApp',
+    );
+    if (phoneError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Alamat lengkap wajib diisi minimal 10 karakter"),
-          backgroundColor: AppColors.error,
-        ),
+        SnackBar(content: Text(phoneError), backgroundColor: AppColors.error),
+      );
+      return;
+    }
+
+    final addressError = InputValidators.validateAddress(
+      address,
+      minLength: 10,
+    );
+    if (addressError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(addressError), backgroundColor: AppColors.error),
       );
       return;
     }
@@ -95,7 +107,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (res['success'] == true && res['needs_activation'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(res['message'] ?? "Kode 10 digit telah dikirim ke email Anda."),
+            content: Text(
+              res['message'] ?? "Kode 10 digit telah dikirim ke email Anda.",
+            ),
             backgroundColor: AppColors.success,
           ),
         );
@@ -104,16 +118,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => ActivationCodeScreen(
-              email: email,
-              
-            ),
+            builder: (context) => ActivationCodeScreen(email: email),
           ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(res['message'] ?? "Pendaftaran gagal. Periksa kembali data Anda."),
+            content: Text(
+              res['message'] ?? "Pendaftaran gagal. Periksa kembali data Anda.",
+            ),
             backgroundColor: AppColors.error,
           ),
         );
@@ -131,151 +144,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   void _showGoogleAccountPicker(BuildContext context, AppState appState) {
-    final googleAccounts = [
-      {
-        'name': 'Ferry Salim',
-        'email': 'ferry.salim@gmail.com',
-      },
-      {
-        'name': 'Citra Dewi',
-        'email': 'citra.dewi@gmail.com',
-      },
-      {
-        'name': 'Bambang Soediro',
-        'email': 'bambang.soediro@gmail.com',
-      },
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (modalCtx) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  _buildGoogleIcon(),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Daftar dengan Google",
-                          style: GoogleFonts.outfit(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          "Pilih akun Google Anda untuk membuat profil",
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Divider(color: AppColors.border),
-              const SizedBox(height: 8),
-
-              ...googleAccounts.map((acc) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: InkWell(
-                    onTap: () {
-                      Navigator.pop(modalCtx);
-                      _executeGoogleRegister(acc['name']!, acc['email']!);
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceVariant,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: AppColors.border,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 18,
-                            backgroundColor: AppColors.secondary,
-                            child: Text(
-                              acc['name']!.substring(0, 1),
-                              style: GoogleFonts.outfit(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  acc['name']!,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                Text(
-                                  acc['email']!,
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11.5,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 13,
-                            color: AppColors.textMuted,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              }),
-
-              const SizedBox(height: 12),
-            ],
-          ),
-        );
-      },
-    );
+    GoogleOAuthHelper.startGoogleOAuth(context, appState);
   }
 
   Future<void> _executeGoogleRegister(String name, String email) async {
@@ -295,12 +164,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 18),
               Text(
                 "Mendaftarkan akun Google...",
-                style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 15),
+                style: GoogleFonts.outfit(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
                 email,
-                style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppColors.textSecondary),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -340,9 +215,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return SizedBox(
       width: 20,
       height: 20,
-      child: CustomPaint(
-        painter: _GoogleRegisterLogoPainter(),
-      ),
+      child: CustomPaint(painter: _GoogleRegisterLogoPainter()),
     );
   }
 
@@ -398,9 +271,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: AppColors.border,
-                    ),
+                    border: Border.all(color: AppColors.border),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.04),
@@ -424,10 +295,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       const SizedBox(height: 6),
                       TextField(
                         controller: _nameController,
+                        maxLength: InputValidators.maxNameLength,
+                        inputFormatters: InputValidators.nameFormatters,
                         style: TextStyle(color: AppColors.textPrimary),
                         decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
+                          prefixIcon: Icon(
+                            Icons.person_outline_rounded,
+                            size: 20,
+                          ),
                           hintText: "Contoh: Budi Santoso",
+                          counterText: '',
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -445,9 +322,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       TextField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
+                        inputFormatters: InputValidators.emailFormatters,
                         style: TextStyle(color: AppColors.textPrimary),
                         decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                          prefixIcon: Icon(
+                            Icons.mail_outline_rounded,
+                            size: 20,
+                          ),
                           hintText: "nama@email.com",
                         ),
                       ),
@@ -465,11 +346,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       const SizedBox(height: 6),
                       TextField(
                         controller: _phoneController,
-                        keyboardType: TextInputType.phone,
+                        keyboardType: TextInputType.number,
+                        maxLength: InputValidators.maxPhoneLength,
+                        inputFormatters: InputValidators.phoneFormatters,
                         style: TextStyle(color: AppColors.textPrimary),
                         decoration: const InputDecoration(
                           prefixIcon: Icon(Icons.phone_outlined, size: 20),
-                          hintText: "0812-xxxx-xxxx",
+                          hintText: "Contoh: 081234567890",
+                          counterText: '',
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -488,10 +372,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         controller: _addressController,
                         minLines: 3,
                         maxLines: 5,
+                        maxLength: InputValidators.maxAddressLength,
+                        inputFormatters: InputValidators.addressFormatters,
                         keyboardType: TextInputType.streetAddress,
                         style: const TextStyle(color: AppColors.textPrimary),
                         decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.location_on_outlined, size: 20),
+                          prefixIcon: Icon(
+                            Icons.location_on_outlined,
+                            size: 20,
+                          ),
                           hintText: "Jalan, kelurahan, kecamatan, kota/kabupaten, provinsi",
                           alignLabelWithHint: true,
                         ),
@@ -513,7 +402,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         obscureText: _obscurePassword,
                         style: TextStyle(color: AppColors.textPrimary),
                         decoration: InputDecoration(
-                          prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
+                          prefixIcon: const Icon(
+                            Icons.lock_outline_rounded,
+                            size: 20,
+                          ),
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscurePassword
@@ -537,7 +429,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         width: double.infinity,
                         height: 48,
                         child: ElevatedButton(
-                          onPressed: _isLoading ? null : () => _handleManualRegister(appState),
+                          onPressed: _isLoading
+                              ? null
+                              : () => _handleManualRegister(appState),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.secondary,
                             shape: RoundedRectangleBorder(
@@ -570,11 +464,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       // OAuth Divider
                       Row(
                         children: [
-                          Expanded(
-                            child: Divider(
-                              color: AppColors.border,
-                            ),
-                          ),
+                          Expanded(child: Divider(color: AppColors.border)),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 12),
                             child: Text(
@@ -586,18 +476,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                             ),
                           ),
-                          Expanded(
-                            child: Divider(
-                              color: AppColors.border,
-                            ),
-                          ),
+                          Expanded(child: Divider(color: AppColors.border)),
                         ],
                       ),
                       const SizedBox(height: 16),
 
                       // Google OAuth Button
                       InkWell(
-                        onTap: () => _showGoogleAccountPicker(context, appState),
+                        onTap: () =>
+                            _showGoogleAccountPicker(context, appState),
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
                           width: double.infinity,
@@ -605,9 +492,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.border,
-                            ),
+                            border: Border.all(color: AppColors.border),
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withValues(alpha: 0.02),

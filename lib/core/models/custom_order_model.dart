@@ -68,7 +68,7 @@ class CustomOrderModel {
           RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
           (Match m) => '${m[1]}.',
         );
-    return 'Rp $formatted';
+    return 'Rp$formatted';
   }
 
   factory CustomOrderModel.fromJson(Map<String, dynamic> json) {

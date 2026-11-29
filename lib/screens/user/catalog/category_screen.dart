@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+
 import '../../../providers/app_state.dart';
 import '../../../core/theme/app_colors.dart';
 import 'product_detail_screen.dart';
@@ -27,7 +28,10 @@ class CategoryScreen extends StatelessWidget {
                 decoration: const InputDecoration(
                   hintText: "Cari mesin berdasarkan nama / fitur...",
                   prefixIcon: Icon(Icons.search),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   fillColor: AppColors.background,
                 ),
               ),
@@ -42,7 +46,13 @@ class CategoryScreen extends StatelessWidget {
                     _buildFilterDropdown(
                       label: "Tipe",
                       value: appState.selectedCategory,
-                      items: ['Semua', 'Commercial Espresso', 'Coffee Roaster', 'Grinder', 'Water Treatment'],
+                      items: [
+                        'Semua',
+                        'Commercial Espresso',
+                        'Coffee Roaster',
+                        'Grinder',
+                        'Water Treatment',
+                      ],
                       onChanged: (val) => appState.setCategoryFilter(val!),
                     ),
                     const SizedBox(width: 8),
@@ -51,7 +61,12 @@ class CategoryScreen extends StatelessWidget {
                     _buildFilterDropdown(
                       label: "Listrik",
                       value: appState.selectedPowerSource,
-                      items: ['Semua', '220V 1-Phase', '380V 3-Phase', 'Gas LPG'],
+                      items: [
+                        'Semua',
+                        '220V 1-Phase',
+                        '380V 3-Phase',
+                        'Gas LPG',
+                      ],
                       onChanged: (val) => appState.setPowerSourceFilter(val!),
                     ),
                   ],
@@ -79,7 +94,11 @@ class CategoryScreen extends StatelessWidget {
               ),
               Row(
                 children: [
-                  const Icon(Icons.swap_vert, size: 16, color: AppColors.textMuted),
+                  const Icon(
+                    Icons.swap_vert,
+                    size: 16,
+                    color: AppColors.textMuted,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     "Urutkan: Populer",
@@ -101,7 +120,11 @@ class CategoryScreen extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.search_off, size: 48, color: Colors.grey),
+                      const Icon(
+                        Icons.search_off,
+                        size: 48,
+                        color: Colors.grey,
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         "Tidak ada mesin kopi yang sesuai filter.",
@@ -148,12 +171,17 @@ class CategoryScreen extends StatelessWidget {
                                   width: 100,
                                   height: 100,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) => Container(
-                                    width: 100,
-                                    height: 100,
-                                    color: AppColors.primary,
-                                    child: const Icon(Icons.coffee_maker, color: AppColors.secondary, size: 32),
-                                  ),
+                                  errorBuilder: (context, error, stackTrace) =>
+                                      Container(
+                                        width: 100,
+                                        height: 100,
+                                        color: AppColors.primary,
+                                        child: const Icon(
+                                          Icons.coffee_maker,
+                                          color: AppColors.secondary,
+                                          size: 32,
+                                        ),
+                                      ),
                                 ),
                               ),
 
@@ -164,9 +192,13 @@ class CategoryScreen extends StatelessWidget {
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 2),
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
                                       decoration: BoxDecoration(
-                                        color: AppColors.secondary.withValues(alpha: 0.15),
+                                        color: AppColors.secondary.withValues(
+                                          alpha: 0.15,
+                                        ),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
@@ -204,7 +236,7 @@ class CategoryScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 8),
                                     Text(
-                                      "Rp ${item.price.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}",
+                                      "Rp${item.price.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}",
                                       style: GoogleFonts.outfit(
                                         fontSize: 15,
                                         fontWeight: FontWeight.bold,

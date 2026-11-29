@@ -149,7 +149,7 @@ class ApiService {
       debugPrint('ApiService login exception: $e');
       return {
         'success': false,
-        'message': 'Gagal terhubung ke server backend: $e',
+        'message': 'Gagal terhubung ke server. Periksa koneksi internet Anda.',
       };
     }
   }
@@ -220,6 +220,7 @@ class ApiService {
           'success': true,
           'token': data['token'],
           'user': data['user'],
+          'needs_profile_completion': data['needs_profile_completion'] == true,
           'message': data['message'] ?? 'Akun berhasil diaktivasi!',
         };
       } else {
@@ -233,6 +234,91 @@ class ApiService {
     } catch (e) {
       debugPrint('ApiService verifyActivation exception: $e');
       return {'success': false, 'message': 'Gagal melakukan verifikasi: $e'};
+    }
+  }
+
+  /// Memulai alur Google OAuth 2.0 resmi via browser/Custom Tabs
+  static Future<Map<String, dynamic>> initGoogleOAuth() async {
+    try {
+      final response = await _postRequest('/auth/google/init', {});
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {
+          'success': true,
+          'auth_url': data['auth_url'],
+          'state': data['state'],
+        };
+      }
+      return {
+        'success': false,
+        'message': data['message'] ?? 'Gagal memulai autentikasi Google.',
+      };
+    } catch (e) {
+      debugPrint('ApiService initGoogleOAuth exception: $e');
+      return {
+        'success': false,
+        'message': 'Tidak dapat terhubung ke server untuk Google OAuth: $e',
+      };
+    }
+  }
+
+  /// Polling status hasil callback Google OAuth 2.0 berdasarkan state
+  static Future<Map<String, dynamic>> pollGoogleOAuthStatus(
+    String state,
+  ) async {
+    try {
+      final response = await _getRequest(
+        '/auth/google/status/$state',
+        timeout: const Duration(seconds: 10),
+      );
+      final data = jsonDecode(response.body);
+      if (data is Map<String, dynamic>) {
+        if (data['token'] != null) {
+          authToken = data['token'].toString();
+        }
+        return data;
+      }
+      return {'success': false, 'status': 'failed', 'message': 'Respon server tidak valid.'};
+    } catch (e) {
+      debugPrint('ApiService pollGoogleOAuthStatus exception: $e');
+      return {'success': true, 'status': 'pending'};
+    }
+  }
+
+  /// Melengkapi profil (Nama Lengkap, No. Telepon, Alamat Lengkap) setelah aktivasi OAuth Google
+  static Future<Map<String, dynamic>> completeOAuthProfile({
+    required String name,
+    required String phone,
+    required String address,
+  }) async {
+    try {
+      final response = await _postRequest('/auth/complete-profile', {
+        'name': name.trim(),
+        'phone': phone.trim(),
+        'address': address.trim(),
+      });
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {
+          'success': true,
+          'user': data['user'],
+          'message': data['message'] ?? 'Profil berhasil dilengkapi!',
+        };
+      }
+      String errMsg = data['message'] ?? 'Gagal menyimpan data profil.';
+      if (data['errors'] != null && data['errors'] is Map) {
+        final errorsMap = data['errors'] as Map;
+        if (errorsMap.isNotEmpty) {
+          final firstError = errorsMap.values.first;
+          if (firstError is List && firstError.isNotEmpty) {
+            errMsg = firstError.first.toString();
+          }
+        }
+      }
+      return {'success': false, 'message': errMsg};
+    } catch (e) {
+      debugPrint('ApiService completeOAuthProfile exception: $e');
+      return {'success': false, 'message': 'Gagal menghubungi server: $e'};
     }
   }
 
@@ -934,7 +1020,7 @@ class ApiService {
       debugPrint('ApiService submitWarrantyClaim error: $e');
       return {
         'success': false,
-        'message': 'Tidak dapat terhubung ke server backend. Pastikan server aktif dan koneksi tersedia.',
+        'message': 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda dan coba lagi.',
       };
     }
     return null;
@@ -1034,7 +1120,7 @@ class ApiService {
       debugPrint('ApiService createCustomOrder error: $e');
       return {
         'success': false,
-        'message': 'Tidak dapat terhubung ke server backend. Pastikan server aktif dan koneksi tersedia.',
+        'message': 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda dan coba lagi.',
       };
     }
     return null;
@@ -1071,7 +1157,7 @@ class ApiService {
       debugPrint('ApiService acceptCustomOrder error: $e');
       return {
         'success': false,
-        'message': 'Tidak dapat terhubung ke server backend.',
+        'message': 'Tidak dapat terhubung ke server. Silakan coba lagi.',
       };
     }
     return null;
@@ -1102,7 +1188,7 @@ class ApiService {
       debugPrint('ApiService rejectCustomOrder error: $e');
       return {
         'success': false,
-        'message': 'Tidak dapat terhubung ke server backend.',
+        'message': 'Tidak dapat terhubung ke server. Silakan coba lagi.',
       };
     }
     return null;

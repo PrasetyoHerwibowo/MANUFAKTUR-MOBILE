@@ -34,7 +34,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   UploadResult? _dpUploadResult;
 
   String _formatCurrency(double amount) {
-    return "Rp ${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}";
+    return "Rp${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}";
   }
 
   ProductModel? _findMatchingProduct(AppState appState, String productName) {
@@ -516,7 +516,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   _buildTimelineTile(
                     title: "1. Verifikasi DP 50%",
                     subtitle:
-                        "DP Rp $dpFormatted telah terverifikasi oleh Finance.",
+                        "DP $dpFormatted telah terverifikasi oleh Finance.",
                     isFirst: true,
                     isDone: o.currentStageIndex >= 0,
                     isActive: o.currentStageIndex == 0,
@@ -562,7 +562,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
                   // 1. Banner Pembayaran / Verifikasi DP 50%
                   if (o.status == OrderStatus.verifikasiDp &&
-                      (o.dpProofPath == null || o.dpProofPath!.trim().isEmpty)) ...[
+                      (o.dpProofPath == null ||
+                          o.dpProofPath!.trim().isEmpty)) ...[
                     const SizedBox(height: 14),
                     Container(
                       width: double.infinity,
@@ -1945,7 +1946,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  "Rp ${order.pelunasanAmount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}",
+                                  "Rp${order.pelunasanAmount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}",
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.outfit(
@@ -2287,7 +2288,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  "Rp ${order.dpAmount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}",
+                                  "Rp${order.dpAmount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}",
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.outfit(

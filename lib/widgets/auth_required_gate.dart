@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../core/theme/app_colors.dart';
+import '../providers/app_state.dart';
+import '../screens/user/auth/activation_code_screen.dart';
 import '../screens/user/auth/login_screen.dart';
 import '../screens/user/auth/register_screen.dart';
 
@@ -127,17 +130,17 @@ class AuthRequiredGate extends StatelessWidget {
                 children: [
                   _buildSecurityRow(
                     Icons.check_circle_outline_rounded,
-                    "Verifikasi Akun Email 10 Digit Acak",
+                    "Verifikasi Keamanan Akun via Email",
                   ),
                   const SizedBox(height: 8),
                   _buildSecurityRow(
                     Icons.fingerprint_rounded,
-                    "Enkripsi Token Sanctum & Bebas Bypass",
+                    "Perlindungan Sesi & Data Terenkripsi",
                   ),
                   const SizedBox(height: 8),
                   _buildSecurityRow(
                     Icons.g_mobiledata_rounded,
-                    "Dukungan Penuh Google OAuth",
+                    "Masuk Lebih Cepat dengan Akun Google",
                   ),
                 ],
               ),
@@ -201,7 +204,7 @@ class AuthRequiredGate extends StatelessWidget {
                   size: 18,
                 ),
                 label: Text(
-                  "Daftar Akun Baru (Aktivasi Email)",
+                  "Daftar Akun Baru",
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -210,8 +213,113 @@ class AuthRequiredGate extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+
+            // Button: Masukkan Kode Aktivasi Email (selalu tersedia untuk akun yang sudah dapat kode di email)
+            Builder(
+              builder: (btnCtx) {
+                final pendingEmail =
+                    Provider.of<AppState>(btnCtx).pendingActivationEmail;
+                return SizedBox(
+                  width: double.infinity,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      if (pendingEmail != null && pendingEmail.isNotEmpty) {
+                        Navigator.push(
+                          btnCtx,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                ActivationCodeScreen(email: pendingEmail),
+                          ),
+                        );
+                      } else {
+                        _showEnterActivationEmailDialog(btnCtx);
+                      }
+                    },
+                    icon: const Icon(
+                      Icons.mark_email_read_outlined,
+                      size: 17,
+                      color: AppColors.success,
+                    ),
+                    label: Text(
+                      pendingEmail != null
+                          ? "Masukkan Kode Aktivasi ($pendingEmail)"
+                          : "Sudah punya kode aktivasi? Masukkan Kode",
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showEnterActivationEmailDialog(BuildContext context) {
+    final emailCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Aktivasi Akun Email',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Masukkan alamat email yang menerima kode aktivasi 10 digit:',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(
+                hintText: 'nama@gmail.com',
+                prefixIcon: const Icon(Icons.email_outlined, size: 18),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final email = emailCtrl.text.trim();
+              if (email.isEmpty || !email.contains('@')) return;
+              Navigator.pop(dialogCtx);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ActivationCodeScreen(email: email),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Lanjut'),
+          ),
+        ],
       ),
     );
   }

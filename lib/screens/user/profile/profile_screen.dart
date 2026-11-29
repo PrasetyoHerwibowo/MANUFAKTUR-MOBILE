@@ -101,8 +101,8 @@ class ProfileScreen extends StatelessWidget {
                                   const SizedBox(width: 4),
                                   Text(
                                     appState.authProvider == 'google'
-                                        ? "Google SSO"
-                                        : "Microsoft 365 SSO",
+                                        ? "Akun Google"
+                                        : "Akun Terverifikasi",
                                     style: GoogleFonts.plusJakartaSans(
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,

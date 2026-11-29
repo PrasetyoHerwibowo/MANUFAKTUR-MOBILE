@@ -15,11 +15,11 @@ class AppColors {
   static const Color zinc100 = Color(0xFFF4F4F5);
   static const Color zinc200 = Color(0xFFE4E4E7);
   static const Color zinc300 = Color(0xFFD4D4D8);
-  static const Color zinc400 = Color(0xFFA1A1AA);
-  static const Color zinc500 = Color(0xFF71717A);
-  static const Color zinc600 = Color(0xFF52525B);
-  static const Color zinc700 = Color(0xFF3F3F46);
-  static const Color zinc800 = Color(0xFF27272A);
+  static const Color zinc400 = Color(0xFF6B7280); // Kontras tinggi untuk ikon/placeholder
+  static const Color zinc500 = Color(0xFF52525B); // Kontras WCAG AA+ untuk teks sekunder
+  static const Color zinc600 = Color(0xFF3F3F46);
+  static const Color zinc700 = Color(0xFF27272A);
+  static const Color zinc800 = Color(0xFF18181B);
   static const Color zinc900 = Color(0xFF18181B);
   static const Color zinc950 = Color(0xFF09090B);
 
@@ -29,10 +29,10 @@ class AppColors {
   static const Color surfaceVariant = Color(0xFFF4F4F5); // Zinc 100 for Pill Badges & Chips
   static const Color cardBg = Color(0xFFFFFFFF);
 
-  // Text Colors (Monochrome High Contrast)
+  // Text Colors (Monochrome High Contrast - Nyaman di Mata, WCAG AA+)
   static const Color textPrimary = Color(0xFF09090B); // Zinc 950
   static const Color textSecondary = Color(0xFF27272A); // Zinc 800
-  static const Color textMuted = Color(0xFF71717A); // Zinc 500
+  static const Color textMuted = Color(0xFF52525B); // Zinc 600 (7.4:1 di atas putih)
   static const Color textOnPrimary = Color(0xFFFFFFFF);
 
   // Specialized Line Series Badges (Preserved for Machine Categories)

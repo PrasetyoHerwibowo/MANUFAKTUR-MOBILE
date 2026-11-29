@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+
 import '../../../providers/app_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/models/product_model.dart';
@@ -22,21 +23,9 @@ class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey _catalogSectionKey = GlobalKey();
 
   final List<Map<String, dynamic>> _commodities = [
-    {
-      'id': 'Semua',
-      'title': 'Semua Lini',
-      'icon': Icons.apps_rounded,
-    },
-    {
-      'id': 'Kopi',
-      'title': 'MD-Coffee Series',
-      'icon': Icons.coffee_rounded,
-    },
-    {
-      'id': 'Kakao',
-      'title': 'MD-Cocoa Series',
-      'icon': Icons.spa_rounded,
-    },
+    {'id': 'Semua', 'title': 'Semua Lini', 'icon': Icons.apps_rounded},
+    {'id': 'Kopi', 'title': 'MD-Coffee Series', 'icon': Icons.coffee_rounded},
+    {'id': 'Kakao', 'title': 'MD-Cocoa Series', 'icon': Icons.spa_rounded},
   ];
 
   @override
@@ -61,10 +50,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _formatPrice(double price) {
-    return 'Rp ${price.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
+    return 'Rp${price.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
   }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +62,9 @@ class _HomeScreenState extends State<HomeScreen> {
       onRefresh: () => appState.loadProductsFromBackend(),
       child: SingleChildScrollView(
         controller: _scrollController,
-        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -140,7 +129,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   curve: Curves.easeInOut,
-                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 9,
+                    horizontal: 16,
+                  ),
                   decoration: BoxDecoration(
                     color: isSelected ? activeBg : inactiveBg,
                     borderRadius: BorderRadius.circular(999), // Web Pill Shape
@@ -154,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: (Colors.black).withValues(alpha: 0.15),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
-                            )
+                            ),
                           ]
                         : null,
                   ),
@@ -171,9 +163,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         label,
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight: isSelected
+                              ? FontWeight.w800
+                              : FontWeight.w600,
                           letterSpacing: -0.2,
-                          color: isSelected ? activeTextColor : inactiveTextColor,
+                          color: isSelected
+                              ? activeTextColor
+                              : inactiveTextColor,
                         ),
                       ),
                     ],
@@ -222,7 +218,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Image.asset(
                     'assets/images/GambarBG.jpg',
                     fit: BoxFit.cover,
-                    opacity: const AlwaysStoppedAnimation(0.55), // Identik opacity 0.65 web
+                    opacity: const AlwaysStoppedAnimation(
+                      0.55,
+                    ), // Identik opacity 0.65 web
                     errorBuilder: (context, error, stackTrace) => Container(
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
@@ -266,7 +264,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
               // 4. Hero Content (Headline, Subtitle, & Actions)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 22,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -309,7 +310,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             borderRadius: BorderRadius.circular(999),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 15, vertical: 8.5),
+                                horizontal: 15,
+                                vertical: 8.5,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(999),
@@ -333,7 +336,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Text(
                                     "Jelajahi Produk",
                                     style: GoogleFonts.plusJakartaSans(
-                                      color: const Color(0xFF09090B), // Zinc 950
+                                      color: const Color(
+                                        0xFF09090B,
+                                      ), // Zinc 950
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: -0.2,
@@ -360,7 +365,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             borderRadius: BorderRadius.circular(999),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 8.5),
+                                horizontal: 14,
+                                vertical: 8.5,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(999),
@@ -394,7 +401,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-
                   ],
                 ),
               ),
@@ -407,7 +413,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ================= 4. SECTION HEADER =================
   Widget _buildSectionHeader(
-      BuildContext context, AppState appState, int count) {
+    BuildContext context,
+    AppState appState,
+    int count,
+  ) {
     String headerTitle = "Katalog Seluruh Mesin";
     if (appState.searchQuery.isNotEmpty) {
       headerTitle = 'Pencarian: "${appState.searchQuery}"';
@@ -438,10 +447,7 @@ class _HomeScreenState extends State<HomeScreen> {
             decoration: BoxDecoration(
               color: AppColors.surfaceVariant,
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: AppColors.border,
-                width: 0.8,
-              ),
+              border: Border.all(color: AppColors.border, width: 0.8),
             ),
             child: Text(
               "$count Mesin",
@@ -459,7 +465,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ================= 5. 2-COLUMN PRODUCT GRID =================
   Widget _buildProductGrid(
-      BuildContext context, AppState appState, List<ProductModel> products) {
+    BuildContext context,
+    AppState appState,
+    List<ProductModel> products,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: GridView.builder(
@@ -470,7 +479,8 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 14,
-          childAspectRatio: 0.58, // Optimized for Model Code + Title + Specs + Price
+          childAspectRatio:
+              0.58, // Optimized for Model Code + Title + Specs + Price
         ),
         itemBuilder: (context, index) {
           final product = products[index];
@@ -488,10 +498,7 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.border,
-          width: 1,
-        ),
+        border: Border.all(color: AppColors.border, width: 1),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -515,7 +522,9 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             // Machine Image with Floating Series Badge (Exact Web Aligned)
             ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(15),
+              ),
               child: Stack(
                 children: [
                   AspectRatio(
@@ -558,14 +567,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     top: 8,
                     left: 8,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: AppColors.border,
-                          width: 0.8,
-                        ),
+                        border: Border.all(color: AppColors.border, width: 0.8),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.08),
@@ -632,7 +641,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         Row(
                           children: [
                             Icon(
-                              hasMultipleModels ? Icons.layers_rounded : Icons.scale_rounded,
+                              hasMultipleModels
+                                  ? Icons.layers_rounded
+                                  : Icons.scale_rounded,
                               size: 11,
                               color: AppColors.textMuted,
                             ),
@@ -677,7 +688,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  hasMultipleModels ? "Mulai dari" : "Harga Pre-Order",
+                                  hasMultipleModels
+                                      ? "Mulai dari"
+                                      : "Harga Pre-Order",
                                   style: GoogleFonts.inter(
                                     fontSize: 8.5,
                                     fontWeight: FontWeight.w500,
@@ -685,9 +698,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                                 Text(
-                                  _formatPrice(hasMultipleModels
-                                      ? product.capacityModels.first.price
-                                      : product.price),
+                                  _formatPrice(
+                                    hasMultipleModels
+                                        ? product.capacityModels.first.price
+                                        : product.price,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.plusJakartaSans(
@@ -708,8 +723,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: (Colors.black)
-                                      .withValues(alpha: 0.15),
+                                  color: (Colors.black).withValues(alpha: 0.15),
                                   blurRadius: 4,
                                   offset: const Offset(0, 1),
                                 ),
@@ -742,9 +756,7 @@ class _HomeScreenState extends State<HomeScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppColors.border,
-        ),
+        border: Border.all(color: AppColors.border),
       ),
       child: Center(
         child: Column(
@@ -781,12 +793,18 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: const Icon(Icons.refresh_rounded, size: 16),
               label: Text(
                 "Reset Filter & Tampilkan Semua",
-                style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 11,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(999),
                 ),

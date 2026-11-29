@@ -1,3 +1,14 @@
+String _formatIndoDecimal(dynamic raw, String fallback) {
+  final text = (raw ?? '').toString().trim();
+  if (text.isEmpty) return fallback;
+  return text
+      .replaceAllMapped(RegExp(r'\b0\.(\d+)'), (m) => '0,${m[1]}')
+      .replaceAllMapped(
+        RegExp(r'(\d)\.(\d{1,2})(?!\d)'),
+        (m) => '${m[1]},${m[2]}',
+      );
+}
+
 class TechnicalSpec {
   final String
   tipe; // Commercial Espresso / Roaster / Industrial Grinder / etc.
@@ -9,6 +20,9 @@ class TechnicalSpec {
   final String
   materialBoiler; // Stainless Steel 304 / Dual Copper / Cast Iron Drum
   final String kapasitasBoiler; // e.g. 11 Liters
+  final String? extraSpecs;
+
+  String get material => materialBoiler;
 
   TechnicalSpec({
     required this.tipe,
@@ -19,6 +33,7 @@ class TechnicalSpec {
     required this.berat,
     required this.materialBoiler,
     required this.kapasitasBoiler,
+    this.extraSpecs,
   });
 }
 
@@ -135,11 +150,20 @@ class ProductModel {
         tipe: json['model_code'] ?? 'Industri',
         kapasitas: json['capacity'] ?? 'Standar Produksi',
         sumberListrik: '220V / 380V 3-Phase',
-        dayaListrik: json['power'] ?? 'Sesuai Standar',
-        dimensi: json['dimension'] ?? 'Sesuai Spesifikasi',
-        berat: json['weight'] ?? 'Sesuai Spesifikasi',
-        materialBoiler: 'Stainless Steel 304 Food Grade',
+        dayaListrik: _formatIndoDecimal(json['power'], 'Sesuai Standar'),
+        dimensi: _formatIndoDecimal(json['dimension'], 'Sesuai Spesifikasi'),
+        berat: _formatIndoDecimal(json['weight'], 'Sesuai Spesifikasi'),
+        materialBoiler:
+            (json['material'] != null &&
+                json['material'].toString().trim().isNotEmpty)
+            ? json['material'].toString().trim()
+            : 'Stainless Steel SUS 304 Food Grade',
         kapasitasBoiler: 'Tungku / Silinder Khusus',
+        extraSpecs:
+            (json['specifications'] is String &&
+                (json['specifications'] as String).trim().isNotEmpty)
+            ? (json['specifications'] as String).trim()
+            : null,
       ),
       manualBookPdfName: 'Brosur_${json['model_code'] ?? 'MDI'}.pdf',
       videoReviewTitle: 'Uji Fungsi & Demo ${json['name'] ?? ''}',

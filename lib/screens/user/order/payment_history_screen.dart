@@ -47,7 +47,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
 
       if (logs == null) {
         setState(() {
-          _errorMessage = 'Gagal memuat log pembayaran terbaru dari server. Menampilkan data pesanan tersimpan.';
+          _errorMessage = 'Gagal memuat riwayat pembayaran terbaru. Menampilkan data terakhir.';
           _isLoading = false;
         });
         return;
@@ -76,7 +76,7 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
           RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
           (Match m) => '${m[1]}.',
         );
-    return 'Rp $formatted';
+    return 'Rp$formatted';
   }
 
   BankAccountInfo? _matchBankAccount(

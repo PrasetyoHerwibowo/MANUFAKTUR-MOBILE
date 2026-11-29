@@ -74,7 +74,7 @@ class _PdfPreviewModalState extends State<PdfPreviewModal> {
           RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
           (Match m) => '${m[1]}.',
         );
-    return 'Rp $formatted';
+    return 'Rp$formatted';
   }
 
   String _todayFormatted() {
@@ -177,13 +177,13 @@ class _PdfPreviewModalState extends State<PdfPreviewModal> {
 
     final totalText = remote?['total_amount'] is num
         ? _formatRupiah(remote!['total_amount'] as num)
-        : (local?['total'] ?? 'Rp 0').toString();
+        : (local?['total'] ?? 'Rp0').toString();
     final dpText = remote?['dp_amount'] is num
         ? _formatRupiah(remote!['dp_amount'] as num)
-        : (local?['dp'] ?? 'Rp 0').toString();
+        : (local?['dp'] ?? 'Rp0').toString();
     final pelunasanText = remote?['pelunasan_amount'] is num
         ? _formatRupiah(remote!['pelunasan_amount'] as num)
-        : (local?['pelunasan'] ?? 'Rp 0').toString();
+        : (local?['pelunasan'] ?? 'Rp0').toString();
 
     final items = <InvoiceItemEntry>[];
     final remoteItems = remote?['items'];
@@ -1360,7 +1360,7 @@ class _PdfPreviewModalState extends State<PdfPreviewModal> {
         ),
         const SizedBox(height: 16),
         Text(
-          'Harga Penawaran: ${widget.data?['price'] ?? widget.data?['total'] ?? 'Rp 115.000.000'}',
+          'Harga Penawaran: ${widget.data?['price'] ?? widget.data?['total'] ?? 'Rp115.000.000'}',
           style: GoogleFonts.outfit(
             fontSize: 16,
             fontWeight: FontWeight.bold,

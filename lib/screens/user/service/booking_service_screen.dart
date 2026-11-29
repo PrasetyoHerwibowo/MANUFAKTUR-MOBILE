@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../core/utils/file_picker_helper.dart';
+import '../../../core/utils/input_validators.dart';
 import '../../../core/utils/whatsapp_launcher.dart';
 import '../../../providers/app_state.dart';
 import '../../../core/models/service_ticket_model.dart';
@@ -1035,6 +1036,8 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                 controller: _descriptionController,
                 minLines: 2,
                 maxLines: 4,
+                maxLength: InputValidators.maxNotesLength,
+                inputFormatters: InputValidators.generalTextFormatters,
                 style: TextStyle(
                   color: const Color(0xFF0F172A),
                   fontSize: 13,
@@ -1118,6 +1121,28 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text("Harap pilih tanggal kunjungan servis yang tersedia!"),
+                          backgroundColor: AppColors.error,
+                        ),
+                      );
+                      return;
+                    }
+
+                    final inputErr =
+                        InputValidators.validateAddress(
+                          _addressController.text.trim(),
+                          required: false,
+                          minLength: 10,
+                          fieldLabel: 'Alamat lokasi',
+                        ) ??
+                        InputValidators.validateGeneralText(
+                          _descriptionController.text.trim(),
+                          required: false,
+                          fieldLabel: 'Catatan keluhan',
+                        );
+                    if (inputErr != null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(inputErr),
                           backgroundColor: AppColors.error,
                         ),
                       );
@@ -1210,7 +1235,7 @@ class _BookingServiceScreenState extends State<BookingServiceScreen>
                           SnackBar(
                             content: Text(
                               appState.lastServiceError ??
-                                  "Gagal mengirim pengajuan booking ke server.",
+                                  "Gagal mengirim pengajuan servis. Silakan coba lagi.",
                             ),
                             backgroundColor: AppColors.error,
                             behavior: SnackBarBehavior.floating,

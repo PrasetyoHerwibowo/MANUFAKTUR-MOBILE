@@ -21,7 +21,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int _selectedModelIndex = 0;
 
   String _formatCurrency(double amount) {
-    return "Rp ${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}";
+    return "Rp${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}";
   }
 
   @override
@@ -42,8 +42,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             dayaListrik: selectedModel.power,
             dimensi: p.specifications.dimensi,
             berat: p.specifications.berat,
-            materialBoiler: p.specifications.materialBoiler,
+            materialBoiler: p.specifications.material,
             kapasitasBoiler: p.specifications.kapasitasBoiler,
+            extraSpecs: p.specifications.extraSpecs,
           )
         : p.specifications;
 
@@ -667,14 +668,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   // ================= CLEAN SPECIFICATIONS TABLE (ZERO DUPLICATION) =================
   Widget _buildCleanSpecsTable(TechnicalSpec spec) {
     final rawItems = [
-      {'label': 'Tipe Mesin', 'val': spec.tipe},
       {'label': 'Kapasitas Produksi', 'val': spec.kapasitas},
-      {'label': 'Konsumsi Daya', 'val': spec.dayaListrik},
-      {'label': 'Sumber Listrik / Penggerak', 'val': spec.sumberListrik},
-      {'label': 'Dimensi (P x L x T)', 'val': spec.dimensi},
+      {'label': 'Daya Penggerak / Listrik', 'val': spec.dayaListrik},
+      {'label': 'Dimensi Mesin', 'val': spec.dimensi},
       {'label': 'Bobot Mesin', 'val': spec.berat},
-      {'label': 'Material Kontak Produk', 'val': spec.materialBoiler},
-      {'label': 'Kapasitas Wadah / Hopper', 'val': spec.kapasitasBoiler},
+      {'label': 'Material Kontak Produk', 'val': spec.material},
     ];
 
     // Omit '-' or empty values so irrelevant attributes never clutter the table
@@ -683,59 +681,163 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       return v.isNotEmpty && v != '-';
     }).toList();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surfaceVariant, // Zinc 100
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border, width: 1),
-      ),
-      child: Column(
-        children: List.generate(items.length, (idx) {
-          final it = items[idx];
-          final isLast = idx == items.length - 1;
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              border: isLast
-                  ? null
-                  : Border(
-                      bottom: BorderSide(
-                        color: AppColors.border.withValues(alpha: 0.6),
-                        width: 0.8,
+    final extraSpecLines = (spec.extraSpecs ?? '')
+        .split(RegExp(r'\r\n|\r|\n'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceVariant, // Zinc 100
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border, width: 1),
+          ),
+          child: Column(
+            children: List.generate(items.length, (idx) {
+              final it = items[idx];
+              final isLast = idx == items.length - 1;
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(
+                  border: isLast
+                      ? null
+                      : Border(
+                          bottom: BorderSide(
+                            color: AppColors.border.withValues(alpha: 0.6),
+                            width: 0.8,
+                          ),
+                        ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 4,
+                      child: Text(
+                        it['label']!,
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textMuted,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 5,
+                      child: Text(
+                        it['val']!,
+                        textAlign: TextAlign.end,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+        ),
+        if (extraSpecLines.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border, width: 1),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  flex: 4,
-                  child: Text(
-                    it['label']!,
-                    style: GoogleFonts.inter(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
+                Row(
+                  children: [
+                    Icon(
+                      Icons.checklist_rounded,
+                      size: 15,
                       color: AppColors.textMuted,
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 5,
-                  child: Text(
-                    it['val']!,
-                    textAlign: TextAlign.end,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                    const SizedBox(width: 6),
+                    Text(
+                      "Catatan Spesifikasi Tambahan",
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textMuted,
+                      ),
                     ),
-                  ),
+                  ],
                 ),
+                const SizedBox(height: 8),
+                ...extraSpecLines.map((line) {
+                  final colonIdx = line.indexOf(':');
+                  if (colonIdx != -1) {
+                    final label = line.substring(0, colonIdx).trim();
+                    final value = line.substring(colonIdx + 1).trim();
+                    if (label.isNotEmpty && value.isNotEmpty && value != '-') {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '$label: ',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              TextSpan(
+                                text: value,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                  color: const Color(0xFF3F3F46),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    final cleaned = label.isNotEmpty ? label : line;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        cleaned,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    );
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      line,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  );
+                }),
               ],
             ),
-          );
-        }),
-      ),
+          ),
+        ],
+      ],
     );
   }
 }

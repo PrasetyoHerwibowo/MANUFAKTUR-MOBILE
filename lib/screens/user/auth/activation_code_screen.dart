@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../providers/app_state.dart';
 import '../../../core/theme/app_colors.dart';
+import 'complete_profile_screen.dart';
 
 class ActivationCodeScreen extends StatefulWidget {
   final String email;
@@ -82,8 +83,21 @@ class _ActivationCodeScreenState extends State<ActivationCodeScreen> {
           ),
         );
 
-        // Pop kembali ke halaman utama
-        Navigator.of(context).popUntil((route) => route.isFirst);
+        if (res['needs_profile_completion'] == true) {
+          final user = res['user'] as Map?;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => CompleteProfileScreen(
+                email: user?['email']?.toString() ?? widget.email,
+                initialName: user?['name']?.toString(),
+              ),
+            ),
+          );
+        } else {
+          // Pop kembali ke halaman utama
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        }
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

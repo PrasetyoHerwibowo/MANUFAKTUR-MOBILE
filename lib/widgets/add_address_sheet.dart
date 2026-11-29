@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../core/theme/app_colors.dart';
+import '../core/utils/input_validators.dart';
 
 /// Hasil pengisian form "Tambah Alamat Baru".
 class NewAddressInput {
@@ -74,16 +76,29 @@ class _AddAddressSheetState extends State<AddAddressSheet> {
 
   void _submit() {
     final address = _addressCtrl.text.trim();
-    if (address.length < 10) {
+    final addressError = InputValidators.validateAddress(
+      address,
+      minLength: 10,
+    );
+    if (addressError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Alamat lengkap minimal 10 karakter.'),
-          backgroundColor: AppColors.error,
-        ),
+        SnackBar(content: Text(addressError), backgroundColor: AppColors.error),
       );
       return;
     }
     final label = _labelCtrl.text.trim();
+    final labelError = InputValidators.validateGeneralText(
+      label,
+      required: false,
+      maxLength: 60,
+      fieldLabel: 'Nama alamat',
+    );
+    if (labelError != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(labelError), backgroundColor: AppColors.error),
+      );
+      return;
+    }
     Navigator.pop(
       context,
       NewAddressInput(
@@ -129,10 +144,13 @@ class _AddAddressSheetState extends State<AddAddressSheet> {
           const SizedBox(height: 14),
           TextField(
             controller: _labelCtrl,
+            maxLength: 60,
+            inputFormatters: InputValidators.shortGeneralTextFormatters,
             textInputAction: TextInputAction.next,
             decoration: const InputDecoration(
               labelText: 'Nama alamat (opsional)',
               hintText: 'Contoh: Pabrik Cabang, Gudang',
+              counterText: '',
             ),
           ),
           const SizedBox(height: 12),
@@ -140,6 +158,8 @@ class _AddAddressSheetState extends State<AddAddressSheet> {
             controller: _addressCtrl,
             minLines: 3,
             maxLines: 5,
+            maxLength: InputValidators.maxAddressLength,
+            inputFormatters: InputValidators.addressFormatters,
             decoration: const InputDecoration(
               labelText: 'Alamat lengkap',
               hintText: 'Jalan, kelurahan, kecamatan, kota/kabupaten, provinsi',

@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -96,16 +97,19 @@ class FilePickerHelper {
   static bool isSvgBytes(Uint8List bytes) {
     if (bytes.isEmpty) return false;
     final int sampleLength = bytes.length > 512 ? 512 : bytes.length;
-    final String sample =
-        String.fromCharCodes(bytes.sublist(0, sampleLength)).toLowerCase();
+    final String sample = String.fromCharCodes(bytes.sublist(0, sampleLength))
+        .toLowerCase();
     return sample.contains('<svg') ||
         sample.contains('<!doctype svg') ||
         (sample.contains('<?xml') && sample.contains('svg'));
   }
 
   /// Validasi ketat untuk gambar/foto (Hanya JPG, JPEG, PNG - SVG & Video DILARANG)
-  static String? validateImageBytes(Uint8List bytes, String fileName,
-      {int maxSizeBytes = 5 * 1024 * 1024}) {
+  static String? validateImageBytes(
+    Uint8List bytes,
+    String fileName, {
+    int maxSizeBytes = 5 * 1024 * 1024,
+  }) {
     if (bytes.length > maxSizeBytes) {
       return "Ukuran gambar (${formatFileSize(bytes.length)}) melebihi batas maksimal ${formatFileSize(maxSizeBytes)}!";
     }
@@ -132,8 +136,11 @@ class FilePickerHelper {
   }
 
   /// Validasi ketat untuk dokumen PDF (HANYA PDF - Video, Gambar, SVG DILARANG)
-  static String? validatePdfBytes(Uint8List bytes, String fileName,
-      {int maxSizeBytes = 5 * 1024 * 1024}) {
+  static String? validatePdfBytes(
+    Uint8List bytes,
+    String fileName, {
+    int maxSizeBytes = 5 * 1024 * 1024,
+  }) {
     if (bytes.length > maxSizeBytes) {
       return "Ukuran dokumen (${formatFileSize(bytes.length)}) melebihi batas maksimal ${formatFileSize(maxSizeBytes)}!";
     }
@@ -160,8 +167,11 @@ class FilePickerHelper {
   }
 
   /// Validasi untuk media klaim garansi (Foto JPG/PNG atau Video MP4, maksimal 25 MB)
-  static String? validateWarrantyMediaBytes(Uint8List bytes, String fileName,
-      {int maxSizeBytes = 25 * 1024 * 1024}) {
+  static String? validateWarrantyMediaBytes(
+    Uint8List bytes,
+    String fileName, {
+    int maxSizeBytes = 25 * 1024 * 1024,
+  }) {
     if (bytes.length > maxSizeBytes) {
       return "Ukuran berkas (${formatFileSize(bytes.length)}) melebihi batas maksimal ${formatFileSize(maxSizeBytes)}!";
     }
@@ -195,8 +205,11 @@ class FilePickerHelper {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.error_outline_rounded,
-                color: Colors.white, size: 20),
+            const Icon(
+              Icons.error_outline_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -356,8 +369,8 @@ class FilePickerHelper {
     try {
       final List<String> effectiveExtensions =
           allowedExtensions != null && allowedExtensions.isNotEmpty
-              ? allowedExtensions
-              : (allowVideo ? ['jpg', 'jpeg', 'png', 'mp4'] : ['pdf']);
+          ? allowedExtensions
+          : (allowVideo ? ['jpg', 'jpeg', 'png', 'mp4'] : ['pdf']);
 
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -390,18 +403,28 @@ class FilePickerHelper {
           effectiveExtensions.first.toLowerCase() == 'pdf') {
         error = validatePdfBytes(bytes, file.name, maxSizeBytes: maxSizeBytes);
       } else if (allowVideo) {
-        error = validateWarrantyMediaBytes(bytes, file.name,
-            maxSizeBytes: maxSizeBytes);
+        error = validateWarrantyMediaBytes(
+          bytes,
+          file.name,
+          maxSizeBytes: maxSizeBytes,
+        );
       } else {
         final ext = fileNameLower.split('.').last;
         if (!effectiveExtensions.contains(ext)) {
           error =
               "Format berkas .$ext tidak diizinkan. Harap pilih: ${effectiveExtensions.join(', .')}";
         } else if (ext == 'pdf') {
-          error = validatePdfBytes(bytes, file.name, maxSizeBytes: maxSizeBytes);
+          error = validatePdfBytes(
+            bytes,
+            file.name,
+            maxSizeBytes: maxSizeBytes,
+          );
         } else if (['jpg', 'jpeg', 'png'].contains(ext)) {
-          error =
-              validateImageBytes(bytes, file.name, maxSizeBytes: maxSizeBytes);
+          error = validateImageBytes(
+            bytes,
+            file.name,
+            maxSizeBytes: maxSizeBytes,
+          );
         } else if (isSvgBytes(bytes)) {
           error = "Format SVG dilarang demi keamanan sistem!";
         }
@@ -455,7 +478,7 @@ class FilePickerHelper {
     String subtitle = 'Pilih metode unggah bukti transfer atau dokumen teknis',
     bool isRfq = false,
     bool isService = false,
-    
+
     Color brandColor = const Color(0xFFC07F42),
     List<String>? allowedExtensions,
     int maxSizeBytes = 5 * 1024 * 1024,
@@ -464,12 +487,12 @@ class FilePickerHelper {
   }) async {
     final bgColor = Colors.white;
     final textColor = const Color(0xFF0F172A);
-    final subtextColor =
-        const Color(0xFF64748B);
+    final subtextColor = const Color(0xFF64748B);
     final borderColor = const Color(0xFFE2E8F0);
     final itemBg = const Color(0xFFF8FAFC);
 
-    final bool canShowPdf = allowPdf &&
+    final bool canShowPdf =
+        allowPdf &&
         (allowedExtensions == null ||
             allowedExtensions.map((e) => e.toLowerCase()).contains('pdf'));
 
@@ -526,13 +549,13 @@ class FilePickerHelper {
                 title: isService
                     ? "Kamera (Foto Mesin Langsung)"
                     : (isRfq
-                        ? "Kamera (Foto Sketsa / Ruang)"
-                        : "Kamera (Foto Struk Fisik)"),
+                          ? "Kamera (Foto Sketsa / Ruang)"
+                          : "Kamera (Foto Struk Fisik)"),
                 subtitle: isService
                     ? "Ambil foto langsung bagian mesin yang error, rusak, atau macet"
                     : (isRfq
-                        ? "Ambil foto langsung denah atau lokasi instalasi pabrik"
-                        : "Foto langsung struk cetak ATM atau bukti setor tunai"),
+                          ? "Ambil foto langsung denah atau lokasi instalasi pabrik"
+                          : "Foto langsung struk cetak ATM atau bukti setor tunai"),
                 formatBadge: "JPG/PNG • Maks. ${formatFileSize(maxSizeBytes)}",
                 itemBg: itemBg,
                 borderColor: borderColor,
@@ -549,17 +572,17 @@ class FilePickerHelper {
                 title: isService
                     ? "Galeri Foto (Foto Mesin)"
                     : (isRfq
-                        ? "Galeri Foto (Foto Desain / Mesin)"
-                        : (allowVideo
-                            ? "Galeri Foto & Video"
-                            : "Galeri Foto (Screenshot m-Banking)")),
+                          ? "Galeri Foto (Foto Desain / Mesin)"
+                          : (allowVideo
+                                ? "Galeri Foto & Video"
+                                : "Galeri Foto (Screenshot m-Banking)")),
                 subtitle: isService
                     ? "Pilih foto unit mesin atau bagian kendala dari galeri"
                     : (isRfq
-                        ? "Pilih gambar referensi model mesin dari galeri"
-                        : (allowVideo
-                            ? "Pilih foto JPG/PNG atau video MP4 dari galeri"
-                            : "Pilih tangkapan layar transaksi BCA Mobile / Mandiri Livin")),
+                          ? "Pilih gambar referensi model mesin dari galeri"
+                          : (allowVideo
+                                ? "Pilih foto JPG/PNG atau video MP4 dari galeri"
+                                : "Pilih tangkapan layar transaksi BCA Mobile / Mandiri Livin")),
                 formatBadge: allowVideo
                     ? "JPG, PNG, MP4"
                     : "Hanya JPG/PNG • Non-SVG",
@@ -579,13 +602,13 @@ class FilePickerHelper {
                   title: isRfq
                       ? "Dokumen CAD / Blueprint (PDF)"
                       : (allowVideo
-                          ? "Berkas Video / Dokumen"
-                          : "Dokumen / File Berkas (PDF)"),
+                            ? "Berkas Video / Dokumen"
+                            : "Dokumen / File Berkas (PDF)"),
                   subtitle: isRfq
                       ? "Lampirkan file proposal teknis atau spesifikasi CAD pabrik"
                       : (allowVideo
-                          ? "Pilih berkas video MP4 atau foto dokumen teknis"
-                          : "Pilih file mutasi rekening koran atau e-receipt resmi bank"),
+                            ? "Pilih berkas video MP4 atau foto dokumen teknis"
+                            : "Pilih file mutasi rekening koran atau e-receipt resmi bank"),
                   formatBadge: allowVideo
                       ? "Maks. ${formatFileSize(maxSizeBytes)}"
                       : "Hanya .PDF • Maks. ${formatFileSize(maxSizeBytes)}",
@@ -601,15 +624,14 @@ class FilePickerHelper {
               // Security & MIME Validation Notice Badge
               Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
                 decoration: BoxDecoration(
-                  color:
-                      const Color(0xFFF1F5F9),
+                  color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: const Color(0xFFE2E8F0),
-                  ),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
                   children: [
@@ -706,7 +728,8 @@ class FilePickerHelper {
           break;
         case UploadSourceType.document:
           final docExtensions =
-              allowedExtensions ?? (allowVideo ? ['jpg', 'jpeg', 'png', 'mp4'] : ['pdf']);
+              allowedExtensions ??
+              (allowVideo ? ['jpg', 'jpeg', 'png', 'mp4'] : ['pdf']);
           picked = await pickDocumentFile(
             context: context,
             allowedExtensions: docExtensions,
@@ -725,14 +748,19 @@ class FilePickerHelper {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.warning_amber_rounded,
-                    color: Colors.white, size: 20),
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     "Harap Stop & Jalankan ulang aplikasi (Full Rebuild) agar plugin kamera & berkas Android terpasang ke APK.",
                     style: GoogleFonts.plusJakartaSans(
-                        fontSize: 11.5, fontWeight: FontWeight.w600),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -747,8 +775,11 @@ class FilePickerHelper {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle_rounded,
-                    color: Colors.white, size: 18),
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -826,7 +857,9 @@ class FilePickerHelper {
                         const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: iconColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(5),
@@ -870,27 +903,26 @@ class FilePickerHelper {
     UploadResult? uploadResult,
     String? filePath,
     Uint8List? fileBytes,
-    
+
     Color brandColor = const Color(0xFFC07F42),
   }) {
     final bgColor = Colors.white;
     final textColor = const Color(0xFF09090B);
-    final subtextColor =
-        const Color(0xFF71717A);
+    final subtextColor = const Color(0xFF71717A);
     final borderColor = const Color(0xFFE4E4E7);
-    final cardInnerBg =
-        const Color(0xFFFAFAFA);
+    final cardInnerBg = const Color(0xFFFAFAFA);
 
     final isBca = bankAccount.contains('BCA');
     final bankName = isBca ? 'BANK BCA CORPORATE' : 'BANK MANDIRI';
     final targetAccount = isBca ? '088-2930-112' : '137-0099-221';
 
     String formattedAmount =
-        'Rp ${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
+        'Rp${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
 
     final resolvedBytes = fileBytes ?? uploadResult?.fileBytes;
     final resolvedPath = filePath ?? uploadResult?.filePath;
-    final isImg = uploadResult?.isImage ??
+    final isImg =
+        uploadResult?.isImage ??
         (fileName.toLowerCase().endsWith('.jpg') ||
             fileName.toLowerCase().endsWith('.jpeg') ||
             fileName.toLowerCase().endsWith('.png') ||
@@ -919,7 +951,9 @@ class FilePickerHelper {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF4F4F5),
                         borderRadius: BorderRadius.circular(999),
@@ -931,8 +965,11 @@ class FilePickerHelper {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.attachment_rounded,
-                              color: textColor, size: 14),
+                          Icon(
+                            Icons.attachment_rounded,
+                            color: textColor,
+                            size: 14,
+                          ),
                           const SizedBox(width: 5),
                           Text(
                             "LAMPIRAN BUKTI TRANSFER",
@@ -947,8 +984,11 @@ class FilePickerHelper {
                       ),
                     ),
                     IconButton(
-                      icon: Icon(Icons.close_rounded,
-                          size: 20, color: subtextColor),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: subtextColor,
+                      ),
                       onPressed: () => Navigator.pop(ctx),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
@@ -992,16 +1032,11 @@ class FilePickerHelper {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: resolvedBytes != null
-                        ? Image.memory(
-                            resolvedBytes,
-                            fit: BoxFit.contain,
-                          )
-                        : Image.file(
-                            File(resolvedPath!),
-                            fit: BoxFit.contain,
-                          ),
+                        ? Image.memory(resolvedBytes, fit: BoxFit.contain)
+                        : Image.file(File(resolvedPath!), fit: BoxFit.contain),
                   ),
-                ] else if (uploadResult?.sourceType == UploadSourceType.document ||
+                ] else if (uploadResult?.sourceType ==
+                        UploadSourceType.document ||
                     fileName.toLowerCase().endsWith('.pdf')) ...[
                   Container(
                     padding: const EdgeInsets.all(16),
@@ -1013,8 +1048,11 @@ class FilePickerHelper {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.picture_as_pdf_rounded,
-                            color: Color(0xFFDC2626), size: 36),
+                        const Icon(
+                          Icons.picture_as_pdf_rounded,
+                          color: Color(0xFFDC2626),
+                          size: 36,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -1052,10 +1090,8 @@ class FilePickerHelper {
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(ctx),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                          const Color(0xFF09090B),
-                      foregroundColor:
-                          Colors.white,
+                      backgroundColor: const Color(0xFF09090B),
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(999),
@@ -1080,7 +1116,11 @@ class FilePickerHelper {
   }
 
   static Widget _buildReceiptRow(
-      String label, String value, Color textColor, Color subtextColor) {
+    String label,
+    String value,
+    Color textColor,
+    Color subtextColor,
+  ) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3.5),
       child: Row(
@@ -1091,7 +1131,9 @@ class FilePickerHelper {
             child: Text(
               label,
               style: GoogleFonts.plusJakartaSans(
-                  fontSize: 11, color: subtextColor),
+                fontSize: 11,
+                color: subtextColor,
+              ),
             ),
           ),
           const SizedBox(width: 8),

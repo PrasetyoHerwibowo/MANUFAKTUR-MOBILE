@@ -1,13 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+
 import '../../../providers/app_state.dart';
 import '../../../core/models/product_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/file_picker_helper.dart';
+import '../../../core/utils/input_validators.dart';
 import '../../../widgets/address_selector.dart';
 import '../../../widgets/bank_account_card.dart';
 import '../../../widgets/upload_field_card.dart';
@@ -40,14 +43,16 @@ class _PoFormScreenState extends State<PoFormScreen> {
     _selectedBank = banks.isNotEmpty ? banks.first.label : '';
 
     _picNameController = TextEditingController(
-      text: appState.userName.isNotEmpty ? appState.userName : '',
+      text: appState.userName.isNotEmpty
+          ? appState.userName.replaceAll(RegExp(r'[^a-zA-Z\s]'), '').trim()
+          : '',
     );
     _picPhoneController = TextEditingController(
-      text: appState.userPhone.isNotEmpty ? appState.userPhone : '',
+      text: appState.userPhone.isNotEmpty
+          ? appState.userPhone.replaceAll(RegExp(r'\D'), '')
+          : '',
     );
-    _addressController = TextEditingController(
-      text: appState.defaultAddress,
-    );
+    _addressController = TextEditingController(text: appState.defaultAddress);
   }
 
   @override
@@ -59,7 +64,7 @@ class _PoFormScreenState extends State<PoFormScreen> {
   }
 
   String _formatRupiah(double amount) {
-    return 'Rp ${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
+    return 'Rp${amount.toStringAsFixed(0).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]}.')}';
   }
 
   @override
@@ -130,7 +135,11 @@ class _PoFormScreenState extends State<PoFormScreen> {
                         color: Colors.white.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.assignment_turned_in_rounded, color: Colors.white, size: 22),
+                      child: const Icon(
+                        Icons.assignment_turned_in_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -191,12 +200,17 @@ class _PoFormScreenState extends State<PoFormScreen> {
                             width: 68,
                             height: 68,
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Container(
-                              width: 68,
-                              height: 68,
-                              color: AppColors.surfaceVariant,
-                              child: Icon(Icons.precision_manufacturing, color: subtextColor, size: 26),
-                            ),
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                                  width: 68,
+                                  height: 68,
+                                  color: AppColors.surfaceVariant,
+                                  child: Icon(
+                                    Icons.precision_manufacturing,
+                                    color: subtextColor,
+                                    size: 26,
+                                  ),
+                                ),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -210,14 +224,22 @@ class _PoFormScreenState extends State<PoFormScreen> {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2.5,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: AppColors.surfaceVariant,
                                       borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(color: borderColor, width: 0.8),
+                                      border: Border.all(
+                                        color: borderColor,
+                                        width: 0.8,
+                                      ),
                                     ),
                                     child: Text(
-                                      p.commodity == 'Kakao' ? 'MD-COCOA' : 'MD-COFFEE',
+                                      p.commodity == 'Kakao'
+                                          ? 'MD-COCOA'
+                                          : 'MD-COFFEE',
                                       style: GoogleFonts.plusJakartaSans(
                                         fontSize: 8.5,
                                         fontWeight: FontWeight.w800,
@@ -227,11 +249,17 @@ class _PoFormScreenState extends State<PoFormScreen> {
                                     ),
                                   ),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2.5,
+                                    ),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFF4F4F5),
                                       borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(color: borderColor, width: 0.8),
+                                      border: Border.all(
+                                        color: borderColor,
+                                        width: 0.8,
+                                      ),
                                     ),
                                     child: Text(
                                       p.stockStatus,
@@ -328,14 +356,23 @@ class _PoFormScreenState extends State<PoFormScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               InkWell(
-                                onTap: _quantity > 1 ? () => setState(() => _quantity--) : null,
-                                borderRadius: const BorderRadius.horizontal(left: Radius.circular(999)),
+                                onTap: _quantity > 1
+                                    ? () => setState(() => _quantity--)
+                                    : null,
+                                borderRadius: const BorderRadius.horizontal(
+                                  left: Radius.circular(999),
+                                ),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
                                   child: Icon(
                                     Icons.remove,
                                     size: 15,
-                                    color: _quantity > 1 ? textColor : (Colors.black26),
+                                    color: _quantity > 1
+                                        ? textColor
+                                        : (Colors.black26),
                                   ),
                                 ),
                               ),
@@ -353,9 +390,14 @@ class _PoFormScreenState extends State<PoFormScreen> {
                               ),
                               InkWell(
                                 onTap: () => setState(() => _quantity++),
-                                borderRadius: const BorderRadius.horizontal(right: Radius.circular(999)),
+                                borderRadius: const BorderRadius.horizontal(
+                                  right: Radius.circular(999),
+                                ),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
                                   child: Icon(
                                     Icons.add,
                                     size: 15,
@@ -375,7 +417,10 @@ class _PoFormScreenState extends State<PoFormScreen> {
               const SizedBox(height: 14),
 
               // 3. DATA PIC PENGADAAN & PENGIRIMAN
-              _buildSectionLabel("Informasi PIC & Alamat Pengiriman", textColor),
+              _buildSectionLabel(
+                "Informasi PIC & Alamat Pengiriman",
+                textColor,
+              ),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -388,43 +433,95 @@ class _PoFormScreenState extends State<PoFormScreen> {
                   children: [
                     Text(
                       "Nama Lengkap PIC Pemesan",
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: textColor),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: _picNameController,
-                      style: GoogleFonts.inter(fontSize: 12.5, color: textColor),
+                      maxLength: InputValidators.maxNameLength,
+                      inputFormatters: InputValidators.nameFormatters,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        color: textColor,
+                      ),
                       decoration: InputDecoration(
-                        hintText: "Contoh: Bpk. Bambang Hendrawan",
-                        hintStyle: GoogleFonts.inter(fontSize: 12, color: subtextColor),
-                        prefixIcon: Icon(Icons.person_outline_rounded, size: 18, color: subtextColor),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        hintText: "Contoh: Bambang Hendrawan",
+                        counterText: '',
+                        hintStyle: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: subtextColor,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.person_outline_rounded,
+                          size: 18,
+                          color: subtextColor,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
                         filled: true,
                         fillColor: inputFill,
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: borderColor)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: brandColor)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: borderColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: brandColor),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
 
                     Text(
                       "Nomor WhatsApp PIC (Ekspedisi & Koordinasi)",
-                      style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: textColor),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: _picPhoneController,
-                      keyboardType: TextInputType.phone,
-                      style: GoogleFonts.inter(fontSize: 12.5, color: textColor),
+                      keyboardType: TextInputType.number,
+                      maxLength: InputValidators.maxPhoneLength,
+                      inputFormatters: InputValidators.phoneFormatters,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        color: textColor,
+                      ),
                       decoration: InputDecoration(
-                        hintText: "Contoh: 0812-3456-7890",
-                        hintStyle: GoogleFonts.inter(fontSize: 12, color: subtextColor),
-                        prefixIcon: Icon(Icons.phone_outlined, size: 18, color: subtextColor),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        hintText: "Contoh: 081234567890",
+                        counterText: '',
+                        hintStyle: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: subtextColor,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.phone_outlined,
+                          size: 18,
+                          color: subtextColor,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 11,
+                        ),
                         filled: true,
                         fillColor: inputFill,
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: borderColor)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: brandColor)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: borderColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: brandColor),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -478,18 +575,20 @@ class _PoFormScreenState extends State<PoFormScreen> {
                       formatHint: "Struk ATM, Screenshot m-Banking, atau Dokumen PDF (Maks. 5 MB)",
                       file: _uploadedProof,
                       isLoading: _isSubmitting,
-                      loadingLabel: "Mengunggah bukti transfer & menerbitkan PO...",
+                      loadingLabel:
+                          "Mengunggah bukti transfer & menerbitkan PO...",
                       onPick: _isSubmitting
                           ? null
                           : () async {
-                              final result = await FilePickerHelper.showUploadSourceSheet(
-                                context: context,
-                                title: "Unggah Bukti Transfer DP 50%",
-                                subtitle: "Pilih foto struk ATM, screenshot m-Banking, atau file PDF",
-                                brandColor: brandColor,
-                                allowedExtensions: ['pdf'],
-                                maxSizeBytes: 5 * 1024 * 1024,
-                              );
+                              final result =
+                                  await FilePickerHelper.showUploadSourceSheet(
+                                    context: context,
+                                    title: "Unggah Bukti Transfer DP 50%",
+                                    subtitle: "Pilih foto struk ATM, screenshot m-Banking, atau file PDF",
+                                    brandColor: brandColor,
+                                    allowedExtensions: ['pdf'],
+                                    maxSizeBytes: 5 * 1024 * 1024,
+                                  );
                               if (result != null) {
                                 setState(() {
                                   _uploadedProof = result;
@@ -532,7 +631,10 @@ class _PoFormScreenState extends State<PoFormScreen> {
                           ),
                           style: TextButton.styleFrom(
                             foregroundColor: textColor,
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             visualDensity: VisualDensity.compact,
                           ),
                         ),
@@ -613,109 +715,151 @@ class _PoFormScreenState extends State<PoFormScreen> {
                     onPressed: _isSubmitting
                         ? null
                         : () async {
-                      final picName = _picNameController.text.trim();
-                      final picPhone = _picPhoneController.text.trim();
-                      final address = _addressController.text.trim();
+                            final picName = _picNameController.text.trim();
+                            final picPhone = _picPhoneController.text.trim();
+                            final address = _addressController.text.trim();
 
-                      if (picName.isEmpty || picPhone.isEmpty || address.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: const Color(0xFF09090B),
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            content: Text(
-                              "Mohon lengkapi Nama PIC, Nomor WhatsApp, dan Alamat Pengiriman.",
-                              style: GoogleFonts.inter(fontSize: 12, color: Colors.white),
-                            ),
-                          ),
-                        );
-                        return;
-                      }
+                            final validationError =
+                                InputValidators.validateName(
+                                  picName,
+                                  fieldLabel: 'Nama Lengkap PIC',
+                                ) ??
+                                InputValidators.validatePhone(
+                                  picPhone,
+                                  fieldLabel: 'Nomor WhatsApp PIC',
+                                ) ??
+                                InputValidators.validateAddress(
+                                  address,
+                                  minLength: 10,
+                                  fieldLabel: 'Alamat pengiriman',
+                                );
+                            if (validationError != null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: const Color(0xFF09090B),
+                                  behavior: SnackBarBehavior.floating,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  content: Text(
+                                    validationError,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
 
-                      if (_uploadedProof == null) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: const Color(0xFF09090B),
-                            behavior: SnackBarBehavior.floating,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            content: Text(
-                              "Harap unggah bukti transfer DP 50% terlebih dahulu.",
-                              style: GoogleFonts.inter(fontSize: 12, color: Colors.white),
-                            ),
-                          ),
-                        );
-                        return;
-                      }
+                            if (_uploadedProof == null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: const Color(0xFF09090B),
+                                  behavior: SnackBarBehavior.floating,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  content: Text(
+                                    "Harap unggah bukti transfer DP 50% terlebih dahulu.",
+                                    style: GoogleFonts.inter(
+                                      fontSize: 12,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
 
-                      setState(() => _isSubmitting = true);
+                            setState(() => _isSubmitting = true);
 
-                      try {
-                        Uint8List? bytes = _uploadedProof!.fileBytes;
-                        if (bytes == null && _uploadedProof!.filePath != null) {
-                          try {
-                            bytes = await File(_uploadedProof!.filePath!).readAsBytes();
-                          } catch (_) {}
-                        }
+                            try {
+                              Uint8List? bytes = _uploadedProof!.fileBytes;
+                              if (bytes == null &&
+                                  _uploadedProof!.filePath != null) {
+                                try {
+                                  bytes = await File(_uploadedProof!.filePath!)
+                                      .readAsBytes();
+                                } catch (_) {}
+                              }
 
-                        String proof = _uploadedProofName ?? 'bukti_dp.jpg';
-                        if (bytes != null) {
-                          final name = _uploadedProof!.fileName.toLowerCase();
-                          String mime = 'jpeg';
-                          if (name.endsWith('.png')) {
-                            mime = 'png';
-                          } else if (name.endsWith('.webp')) {
-                            mime = 'webp';
-                          } else if (name.endsWith('.pdf')) {
-                            mime = 'pdf';
-                          }
+                              String proof =
+                                  _uploadedProofName ?? 'bukti_dp.jpg';
+                              if (bytes != null) {
+                                final name = _uploadedProof!.fileName
+                                    .toLowerCase();
+                                String mime = 'jpeg';
+                                if (name.endsWith('.png')) {
+                                  mime = 'png';
+                                } else if (name.endsWith('.webp')) {
+                                  mime = 'webp';
+                                } else if (name.endsWith('.pdf')) {
+                                  mime = 'pdf';
+                                }
 
-                          final prefix = mime == 'pdf' ? 'data:application/pdf;base64,' : 'data:image/$mime;base64,';
-                          proof = '$prefix${base64Encode(bytes)}';
-                        }
+                                final prefix = mime == 'pdf'
+                                    ? 'data:application/pdf;base64,'
+                                    : 'data:image/$mime;base64,';
+                                proof = '$prefix${base64Encode(bytes)}';
+                              }
 
-                        await appState.createStandardPO(
-                          product: p,
-                          quantity: _quantity,
-                          deliveryAddress: address,
-                          customNotes: '',
-                          bankAccount: _selectedBank,
-                          proofPath: proof,
-                          contactPerson: picName,
-                          phone: picPhone,
-                          companyName: appState.companyName.isNotEmpty ? appState.companyName : 'Mitra $picName',
-                          email: appState.userEmail,
-                        );
+                              await appState.createStandardPO(
+                                product: p,
+                                quantity: _quantity,
+                                deliveryAddress: address,
+                                customNotes: '',
+                                bankAccount: _selectedBank,
+                                proofPath: proof,
+                                contactPerson: picName,
+                                phone: picPhone,
+                                companyName: appState.companyName.isNotEmpty
+                                    ? appState.companyName
+                                    : 'Mitra $picName',
+                                email: appState.userEmail,
+                              );
 
-                        if (mounted) {
-                          setState(() => _isSubmitting = false);
-                        }
-                        if (context.mounted) {
-                          _showSuccessDialog(context, p, dp50, picName);
-                        }
-                      } catch (err) {
-                        if (mounted) {
-                          setState(() => _isSubmitting = false);
-                        }
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              backgroundColor: const Color(0xFF991B1B),
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              content: Text(
-                                "Gagal membuat pesanan: ${err.toString().replaceAll('Exception: ', '')}",
-                                style: GoogleFonts.inter(fontSize: 12, color: Colors.white),
-                              ),
-                            ),
-                          );
-                        }
-                      }
-                    },
+                              if (mounted) {
+                                setState(() => _isSubmitting = false);
+                              }
+                              if (context.mounted) {
+                                _showSuccessDialog(context, p, dp50, picName);
+                              }
+                            } catch (err) {
+                              if (mounted) {
+                                setState(() => _isSubmitting = false);
+                              }
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: const Color(0xFF991B1B),
+                                    behavior: SnackBarBehavior.floating,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    content: Text(
+                                      "Gagal membuat pesanan: ${err.toString().replaceAll('Exception: ', '')}",
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                          },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF09090B),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                       elevation: 0,
                     ),
                     child: _isSubmitting
@@ -724,7 +868,9 @@ class _PoFormScreenState extends State<PoFormScreen> {
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
                             ),
                           )
                         : Text(
@@ -808,9 +954,13 @@ class _PoFormScreenState extends State<PoFormScreen> {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () {
-                    appState.setUserTabIndex(1); // Navigasikan langsung ke Tab Pesanan Saya
+                    appState.setUserTabIndex(
+                      1,
+                    ); // Navigasikan langsung ke Tab Pesanan Saya
                     Navigator.pop(ctx); // Tutup dialog sukses
-                    Navigator.of(context).popUntil((route) => route.isFirst); // Kembali ke Root Main Layout
+                    Navigator.of(context).popUntil(
+                      (route) => route.isFirst,
+                    ); // Kembali ke Root Main Layout
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF09090B),

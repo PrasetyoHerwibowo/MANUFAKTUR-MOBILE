@@ -88,15 +88,16 @@ class AppState extends ChangeNotifier {
   void _startOrderPolling() {
     _orderPollingTimer?.cancel();
     _orderPollingTimer = Timer.periodic(const Duration(seconds: 30), (_) async {
+      await loadProductsFromBackend(silent: true);
       if (_isLoggedIn) {
         await loadOrdersFromBackend();
         await loadCustomOrdersFromBackend();
         _catalogPollCounter++;
         if (_catalogPollCounter >= 2) {
           _catalogPollCounter = 0;
-          await loadProductsFromBackend(silent: true);
           await loadCompanyInfo();
           await loadServiceBookingsFromBackend();
+          await loadAvailableServiceDates();
           await loadWarrantyClaimsFromBackend();
         }
       }
@@ -122,6 +123,14 @@ class AppState extends ChangeNotifier {
   void setUserTabIndex(int index) {
     _userTabIndex = index;
     notifyListeners();
+    if (index == 0) {
+      loadProductsFromBackend(silent: true);
+    } else if (index == 2) {
+      loadAvailableServiceDates();
+      if (_isLoggedIn) {
+        loadServiceBookingsFromBackend();
+      }
+    }
   }
 
   // ==========================================
@@ -143,6 +152,16 @@ class AppState extends ChangeNotifier {
 
   String _userEmail = '';
   String get userEmail => _userEmail;
+
+  String? _pendingActivationEmail;
+  String? get pendingActivationEmail => _pendingActivationEmail;
+
+  void setPendingActivationEmail(String? email) {
+    final cleaned = email?.trim();
+    _pendingActivationEmail =
+        (cleaned != null && cleaned.isNotEmpty) ? cleaned : null;
+    notifyListeners();
+  }
 
   String _userPhone = '';
   String get userPhone => _userPhone;
@@ -213,6 +232,7 @@ class AppState extends ChangeNotifier {
     final res = await ApiService.login(email, password);
 
     if (res['success'] == true) {
+      _pendingActivationEmail = null;
       _isLoggedIn = true;
       _authProvider = 'email';
       _userEmail = res['user']?['email'] ?? email;
@@ -273,8 +293,9 @@ class AppState extends ChangeNotifier {
     final res = await ApiService.verifyActivation(email: email, code: code);
 
     if (res['success'] == true) {
+      _pendingActivationEmail = null;
       _isLoggedIn = true;
-      _authProvider = 'email';
+      _authProvider = res['user']?['auth_provider']?.toString() ?? 'email';
       _userEmail = res['user']?['email'] ?? email;
       _userName = res['user']?['name'] ?? email.split('@').first;
       _companyName =
@@ -297,10 +318,12 @@ class AppState extends ChangeNotifier {
       loadCustomOrdersFromBackend();
       loadAddresses();
 
-      addNotification(
-        'Aktivasi Berhasil',
-        'Akun $_userName telah aktif dan siap melakukan pemesanan serta servis mesin.',
-      );
+      if (res['needs_profile_completion'] != true) {
+        addNotification(
+          'Aktivasi Berhasil',
+          'Akun $_userName telah aktif dan siap melakukan pemesanan serta servis mesin.',
+        );
+      }
       notifyListeners();
     }
     return res;
@@ -339,6 +362,84 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Menerapkan sesi login dari hasil Google OAuth 2.0 callback
+  void applyGoogleOAuthSession(Map<String, dynamic> res) {
+    final user = res['user'];
+    if (user is! Map) return;
+
+    _isLoggedIn = true;
+    _authProvider = user['auth_provider']?.toString() ?? 'google';
+    _userEmail = user['email']?.toString() ?? '';
+    _userName = user['name']?.toString() ?? '';
+    _companyName = user['company']?.toString() ?? 'Mitra $_userName';
+    _userPhone = user['phone']?.toString() ?? '';
+
+    if (res['token'] != null) {
+      ApiService.authToken = res['token'].toString();
+      SessionStorage.saveSession(
+        token: res['token'].toString(),
+        email: _userEmail,
+        name: _userName,
+        company: _companyName,
+        phone: _userPhone,
+        authProvider: _authProvider,
+      );
+    }
+
+    _startOrderPolling();
+    loadOrdersFromBackend();
+    loadCustomOrdersFromBackend();
+    loadAddresses();
+
+    if (res['needs_profile_completion'] != true) {
+      addNotification(
+        'Login Google Berhasil',
+        'Selamat datang, $_userName!',
+      );
+    }
+    notifyListeners();
+  }
+
+  /// Melengkapi Nama Lengkap, Nomor Telepon, dan Alamat Lengkap setelah verifikasi kode email OAuth
+  Future<Map<String, dynamic>> completeOAuthProfile({
+    required String name,
+    required String phone,
+    required String address,
+  }) async {
+    final res = await ApiService.completeOAuthProfile(
+      name: name,
+      phone: phone,
+      address: address,
+    );
+
+    if (res['success'] == true) {
+      final user = res['user'];
+      _userName = user?['name']?.toString() ?? name.trim();
+      _userPhone = user?['phone']?.toString() ?? phone.trim();
+      _companyName = user?['company']?.toString() ?? 'Mitra $_userName';
+
+      if (ApiService.authToken != null) {
+        SessionStorage.saveSession(
+          token: ApiService.authToken!,
+          email: _userEmail,
+          name: _userName,
+          company: _companyName,
+          phone: _userPhone,
+          authProvider: _authProvider,
+        );
+      }
+
+      await loadAddresses();
+      addNotification(
+        'Profil Lengkap',
+        'Selamat datang di Aplikasi Manufaktur, $_userName!',
+      );
+      notifyListeners();
+    }
+
+    return res;
+  }
+
   /// Login / Registrasi Google OAuth
   Future<Map<String, dynamic>> loginWithGoogle({
     required String email,
@@ -358,6 +459,7 @@ class AppState extends ChangeNotifier {
     );
 
     if (res['success'] == true) {
+      _pendingActivationEmail = null;
       _isLoggedIn = true;
       _authProvider = 'google';
       _userEmail = res['user']?['email'] ?? email;

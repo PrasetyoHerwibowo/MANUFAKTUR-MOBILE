@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../core/theme/app_colors.dart';
+import '../core/utils/input_validators.dart';
 import '../providers/app_state.dart';
 import 'add_address_sheet.dart';
 
@@ -99,6 +100,8 @@ class _AddressSelectorFieldState extends State<AddressSelectorField> {
           controller: widget.controller,
           minLines: widget.minLines,
           maxLines: 5,
+          maxLength: InputValidators.maxAddressLength,
+          inputFormatters: InputValidators.addressFormatters,
           onChanged: widget.onChanged,
           style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppColors.textPrimary),
           decoration: InputDecoration(
