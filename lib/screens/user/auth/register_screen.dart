@@ -80,10 +80,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    if (password.length < 8) {
+    if (password.length < 8 ||
+        !RegExp(r'[a-zA-Z]').hasMatch(password) ||
+        !RegExp(r'[0-9]').hasMatch(password)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Kata sandi minimal 8 karakter demi keamanan akun"),
+          content: Text(
+            "Kata sandi minimal 8 karakter dan wajib mengandung kombinasi huruf dan angka.",
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -419,7 +423,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               });
                             },
                           ),
-                          hintText: "Minimal 8 karakter",
+                          hintText: "Minimal 8 karakter (huruf & angka)",
                         ),
                       ),
                       const SizedBox(height: 22),
