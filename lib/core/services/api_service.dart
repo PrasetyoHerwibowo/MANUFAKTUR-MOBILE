@@ -8,14 +8,12 @@ import '../models/product_model.dart';
 class ApiService {
   // Candidate URLs in priority order
   static final List<String> candidateBaseUrls = [
-    'http://127.0.0.1:8000/api', // Fast via ADB reverse on physical Android or Windows/Web
-    'http://192.168.1.4:8000/api', // Active Wi-Fi network (Physical Android)
-    'http://192.168.1.5:8000/api', // Secondary Wi-Fi fallback
-    'http://10.0.2.2:8000/api', // Android Emulator
-    'http://localhost/MANUFAKTUR/public/api',
+    'https://eiko.wstif-polije.com/api', // Production Hosting (Hostinger Polije)
+    'http://127.0.0.1:8000/api', // Local fallback via ADB reverse / Windows / Web
+    'http://10.0.2.2:8000/api', // Android Emulator fallback
   ];
 
-  static String baseUrl = 'http://127.0.0.1:8000/api';
+  static String baseUrl = 'https://eiko.wstif-polije.com/api';
   static String? authToken;
   static bool _baseUrlVerified = false;
   // Persistent HTTP client (Keep-Alive) agar tidak buka-tutup koneksi TCP di setiap request
