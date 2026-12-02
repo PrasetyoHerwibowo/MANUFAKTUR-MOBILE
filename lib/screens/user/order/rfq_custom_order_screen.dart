@@ -204,12 +204,13 @@ class _RfqCustomOrderScreenState extends State<RfqCustomOrderScreen> {
 
     setState(() => _isSubmitting = true);
     try {
-      final int? machineIdInt = selectedProduct != null
-          ? int.tryParse(selectedProduct.id)
+      final String? selectedMachineId =
+          selectedProduct != null && selectedProduct.id.trim().isNotEmpty
+          ? selectedProduct.id.trim()
           : null;
 
       final ok = await appState.submitRFQ(
-        machineId: machineIdInt,
+        machineId: selectedMachineId,
         machineName: machineName,
         desiredCapacity: capacity,
         desiredDimension: dimension,

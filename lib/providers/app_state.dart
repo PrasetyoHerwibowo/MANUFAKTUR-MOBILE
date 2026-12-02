@@ -814,22 +814,23 @@ class AppState extends ChangeNotifier {
     final dp = total * 0.5;
     final pelunasan = total * 0.5;
 
-    // Resolusi machine id secara dinamis & akurat
-    int? machineIdInt = int.tryParse(product.id);
-    if (machineIdInt == null || machineIdInt <= 0) {
-      if (_products != null) {
-        for (final p in _products!) {
-          if (p.name.trim().toLowerCase() ==
-                  product.name.trim().toLowerCase() ||
-              (p.modelCode != null && p.modelCode == product.modelCode)) {
-            machineIdInt = int.tryParse(p.id);
-            break;
+    // Resolusi machine id secara dinamis & akurat (mendukung UUID maupun kode model)
+    String? resolvedMachineId = product.id.trim().isNotEmpty
+        ? product.id.trim()
+        : null;
+    if (resolvedMachineId == null && _products != null) {
+      for (final p in _products!) {
+        if (p.name.trim().toLowerCase() == product.name.trim().toLowerCase() ||
+            (p.modelCode != null && p.modelCode == product.modelCode)) {
+          if (p.id.trim().isNotEmpty) {
+            resolvedMachineId = p.id.trim();
           }
+          break;
         }
       }
     }
     final dynamic finalMachineId =
-        machineIdInt ?? product.modelCode ?? product.id;
+        resolvedMachineId ?? product.modelCode ?? product.id;
 
     // Kirim Purchase Order resmi ke Backend Laravel & Supabase Storage
     final apiRes = await ApiService.createOrder(
